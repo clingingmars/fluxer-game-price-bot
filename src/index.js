@@ -94,12 +94,46 @@ client.on(Events.MessageCreate, async (message) => {
   }
 });
 
+function profileBio() {
+  return `Compares PC and console game prices. Try \`${PREFIX}help\``;
+}
+
+/** Server profile line, same shape as the link and meeting bots' bio. */
+async function publishProfileBio() {
+  const bio = profileBio();
+  let guilds = client.guilds?.cache ? [...client.guilds.cache.values()] : [];
+  if (!guilds.length && client.guilds?.fetch) {
+    const fetched = await client.guilds.fetch().catch(() => null);
+    if (fetched?.values) guilds = [...fetched.values()];
+    else if (Array.isArray(fetched)) guilds = fetched;
+  }
+  for (const guild of guilds) {
+    try {
+      const me = await guild.members.fetchMe();
+      if (me?.bio === bio) continue;
+      await me.edit({bio});
+      console.log('set member bio', guild.id);
+    } catch (err) {
+      console.error('member bio failed', guild?.id, err?.message || err);
+    }
+  }
+}
+
 client.on(Events.Ready, () => {
   console.log(`Game Price Bot logged in as ${client.user?.username}`);
   console.log('IsThereAnyDeal on');
   if (!aks) console.log('AllKeyShop off; PC prices only');
   else if (aks.mode === 'catalog') console.log('AllKeyShop catalog on (no token); key shops and consoles');
   else console.log('AllKeyShop affiliate API on');
+  try {
+    client.user?.setPresence?.({
+      status: 'online',
+      activities: [{name: `${PREFIX}help`, type: 0}],
+    });
+  } catch (err) {
+    console.error('presence failed', err);
+  }
+  publishProfileBio().catch((err) => console.error('profile bio failed', err));
 });
 
 await client.login(TOKEN);
