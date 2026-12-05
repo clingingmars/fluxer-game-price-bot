@@ -1,0 +1,356 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {createAllKeyShop, parseAksPayload} from '../src/allkeyshop.js';
+import {handleCommand} from '../src/commands.js';
+import {pickLowest, shouldAnnounce, currenciesAlign, isSteamGift, isSharedAccount, isSteamNaOrGlobal} from '../src/compare.js';
+import {parseProductPageOffers} from '../src/allkeyshop.js';
+import {findStoreLink, parseStoreUrl, resolveWatch} from '../src/parse.js';
+import {buildQuote} from '../src/quote.js';
+import {createStore} from '../src/store.js';
+
+const URLS = {
+  steam: 'https://store.steampowered.com/app/1091500/Cyberpunk_2077/',
+  epic: 'https://store.epicgames.com/en-US/p/fortnite',
+  ubisoft: 'https://store.ubisoft.com/us/assassin-s-creed-mirage',
+  ea: 'https://www.ea.com/games/apex-legends',
+  battlenet: 'https://us.shop.battle.net/en-us/product/overwatch',
+  gog: 'https://www.gog.com/en/game/the_witcher_3_wild_hunt',
+  microsoft: 'https://apps.microsoft.com/detail/9nblggh4t8n4',
+  playstation: 'https://store.playstation.com/en-us/product/UP0001-CUSA00001_00-GAME',
+  xbox: 'https://www.xbox.com/en-US/games/store/hi-fi-rush/9N123',
+  nintendo: 'https://www.nintendo.com/us/store/products/zelda-switch/',
+};
+
+test('official storefront URLs identify the host store', () => {
+  assert.equal(parseStoreUrl(URLS.steam).id, 'steam');
+  assert.equal(parseStoreUrl(URLS.steam).appId, 1091500);
+  assert.equal(parseStoreUrl(URLS.epic).shopId, 16);
+  assert.equal(parseStoreUrl(URLS.ubisoft).id, 'ubisoft');
+  assert.equal(parseStoreUrl(URLS.ea).titleGuess, 'apex legends');
+  assert.equal(parseStoreUrl(URLS.battlenet).shopId, 4);
+  assert.equal(parseStoreUrl(URLS.gog).titleGuess, 'the witcher 3 wild hunt');
+  assert.equal(parseStoreUrl(URLS.microsoft).side, 'pc');
+  assert.equal(parseStoreUrl(URLS.playstation).platform, 'playstation');
+  assert.equal(parseStoreUrl(URLS.xbox).side, 'console');
+  assert.equal(parseStoreUrl(URLS.nintendo).platform, 'nintendo');
+});
+
+test('a bare title or AllKeyShop link does not start a watch', () => {
+  const watched = [{id: 'forum-1', kind: 'forum'}, {id: 'text-1', kind: 'text'}];
+  const forum = resolveWatch({
+    guildId: 'g',
+    channelId: 'post-1',
+    parentId: 'forum-1',
+    messageId: 'post-1',
+    content: 'Hades',
+    threadName: 'Hades',
+    watched,
+  });
+  assert.equal(forum.action, 'ask-link');
+  const shop = resolveWatch({
+    guildId: 'g',
+    channelId: 'text-1',
+    messageId: 'm',
+    content: 'https://www.allkeyshop.com/blog/buy-hades-cd-key-compare-prices/',
+    watched,
+  });
+  assert.equal(shop, null);
+  assert.equal(findStoreLink('https://www.allkeyshop.com/blog/buy-hades-cd-key-compare-prices/'), null);
+});
+
+test('a PC link and a console link both start a full watch', () => {
+  const watched = [{id: 'forum-1', kind: 'forum'}];
+  const pc = resolveWatch({
+    guildId: 'g',
+    channelId: 'post-1',
+    parentId: 'forum-1',
+    messageId: 'post-1',
+    content: URLS.steam,
+    watched,
+  });
+  assert.equal(pc.action, 'watch');
+  assert.equal(pc.link.side, 'pc');
+  assert.equal(pc.replyMode, 'thread');
+  const consoleLink = resolveWatch({
+    guildId: 'g',
+    channelId: 'post-2',
+    parentId: 'forum-1',
+    messageId: 'post-2',
+    content: URLS.playstation,
+    watched,
+  });
+  assert.equal(consoleLink.action, 'watch');
+  assert.equal(consoleLink.link.side, 'console');
+});
+
+test('a watched text channel replies to the source message and other channels are ignored', () => {
+  const watched = [{id: 'text-1', kind: 'text'}];
+  const hit = resolveWatch({
+    guildId: 'g',
+    channelId: 'text-1',
+    messageId: 'm1',
+    content: `playing ${URLS.gog}`,
+    watched,
+  });
+  assert.equal(hit.replyMode, 'reply');
+  assert.equal(hit.messageId, 'm1');
+  assert.equal(resolveWatch({
+    guildId: 'g',
+    channelId: 'other',
+    messageId: 'm2',
+    content: URLS.gog,
+    watched,
+  }), null);
+  assert.equal(resolveWatch({
+    guildId: 'g',
+    channelId: 'text-1',
+    messageId: 'm3',
+    content: '!price hades',
+    watched,
+  }), null);
+});
+
+test('announce only when the price is lower and a missing source is not a drop', () => {
+  const prev = {amount: 20, sources: ['itad', 'allkeyshop']};
+  const cheaper = {amount: 9, currency: 'usd', merchant: 'Fanatical', source: 'allkeyshop'};
+  assert.equal(shouldAnnounce(prev, {
+    statuses: {itad: 'ok', allkeyshop: 'ok'},
+    cheapest: cheaper,
+  }), true);
+  assert.equal(shouldAnnounce(prev, {
+    statuses: {itad: 'ok', allkeyshop: 'ok'},
+    cheapest: {amount: 20, source: 'itad'},
+  }), false);
+  assert.equal(shouldAnnounce(prev, {
+    statuses: {itad: 'failed', allkeyshop: 'ok'},
+    cheapest: cheaper,
+  }), false);
+  assert.equal(shouldAnnounce({amount: 20, sources: ['allkeyshop']}, {
+    statuses: {itad: 'skipped', allkeyshop: 'ok'},
+    cheapest: cheaper,
+  }), true);
+});
+
+test('a server shop filter removes that shop, and standard editions win', () => {
+  const offers = [
+    {source: 'allkeyshop', merchant: 'Fanatical', amount: 4, currency: 'usd', edition: 'Deluxe', stock: true},
+    {source: 'itad', merchant: 'Steam', amount: 8, currency: 'usd', edition: 'Standard', stock: true},
+    {source: 'allkeyshop', merchant: 'Shared Account Seller', amount: 1, currency: 'usd', edition: 'Standard', account: true, stock: true},
+    {source: 'allkeyshop', merchant: 'K4G', amount: 2, currency: 'usd', edition: 'Standard', region: 'Steam Gift', stock: true},
+  ];
+  assert.equal(isSharedAccount(offers[2]), true);
+  assert.equal(isSteamGift(offers[3]), true);
+  assert.equal(pickLowest(offers, {currency: 'usd'}).merchant, 'Steam');
+  assert.equal(pickLowest(offers, {currency: 'usd', hidden: ['Steam']}).merchant, 'Fanatical');
+  assert.equal(pickLowest(offers, {currency: 'usd', hidden: ['AllKeyShop']}).merchant, 'Steam');
+  assert.equal(
+    pickLowest([
+      {source: 'allkeyshop', merchant: 'K4G', amount: 2, currency: 'usd', region: 'Steam Gift', stock: true, activationPlatform: 'steam'},
+      {source: 'allkeyshop', merchant: 'Gamivo', amount: 9, currency: 'usd', region: 'Steam Global', stock: true, activationPlatform: 'steam'},
+      {source: 'allkeyshop', merchant: 'K4G', amount: 7.09, currency: 'usd', region: 'Steam NA', stock: true, activationPlatform: 'steam'},
+    ], {currency: 'usd'}).merchant,
+    'K4G',
+  );
+  assert.equal(isSteamNaOrGlobal({region: 'Steam Global'}), true);
+  assert.equal(isSteamNaOrGlobal({region: 'steamna'}), true);
+  assert.equal(isSteamNaOrGlobal({region: 'Steam US'}), false);
+});
+
+test('product page offers keep Steam NA and drop gifts', () => {
+  const html = `
+    <input value="2" data-display-name="Steam Global">
+    <input value="steamna" data-display-name="Steam Na">
+    <input value="25" data-display-name="Steam Gift Global">
+    {"id":1,"originalPrice":10,"merchant":1,"merchantName":"K4G","edition":"1","region":"25","price":1,"priceCard":7.08,"dispo":1,"account":false,"activationPlatform":"steam"}
+    {"id":2,"originalPrice":10,"merchant":1,"merchantName":"K4G","edition":"1","region":"steamna","price":1,"priceCard":7.09,"dispo":1,"account":false,"activationPlatform":"steam"}
+    {"id":3,"originalPrice":10,"merchant":1,"merchantName":"G2A","edition":"1","region":"2","price":1,"priceCard":7.20,"dispo":1,"account":false,"activationPlatform":"steam"}
+    {"id":4,"originalPrice":10,"merchant":1,"merchantName":"Bad","edition":"1","region":"412","price":1,"priceCard":1.00,"dispo":1,"account":true,"activationPlatform":"steam"}
+  `;
+  const offers = parseProductPageOffers(html, 'usd', 'https://www.allkeyshop.com/blog/buy-drg/');
+  assert.equal(offers.length, 4);
+  const best = pickLowest(offers, {currency: 'usd'});
+  assert.equal(best.amount, 7.09);
+  assert.equal(best.region, 'Steam NA');
+  assert.equal(isSteamGift(offers.find((o) => o.amount === 7.08)), true);
+  assert.equal(isSharedAccount(offers.find((o) => o.amount === 1)), true);
+});
+
+test('currencies stay paired with the country', () => {
+  assert.equal(currenciesAlign('US', 'usd'), true);
+  assert.equal(currenciesAlign('DE', 'eur'), true);
+  assert.equal(currenciesAlign('DE', 'usd'), false);
+});
+
+test('the wishlist stops at 10', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gpb-'));
+  const store = createStore(path.join(dir, 'state.json'));
+  await store.load();
+  for (let i = 0; i < 10; i += 1) {
+    const saved = await store.addWishlist('user', {title: `Game ${i}`, query: `Game ${i}`});
+    assert.equal(saved.ok, true);
+  }
+  const full = await store.addWishlist('user', {title: 'Game 11', query: 'Game 11'});
+  assert.equal(full.reason, 'full');
+  assert.equal(store.wishlist('user').length, 10);
+});
+
+test('AllKeyShop payload keeps the coupon price and skips a closed account offer', () => {
+  const parsed = parseAksPayload({
+    products: [{
+      id: '9',
+      name: 'Hades',
+      type: 'game',
+      offers: [
+        {merchant: 'Fanatical', minDiscountPrice: 7.5, currency: 'usd', edition: 'Standard Edition', region: 'GLOBAL', url: 'https://shop.example/hades', stock_status: 'InStock'},
+        {merchant: 'Account Share', amount: 1, edition: 'Standard', account: true, stock: 'InStock'},
+      ],
+      historicalLows: {keyshops: {merchant: 'Fanatical', price: 2.5, currency: 'usd'}},
+    }],
+  });
+  assert.equal(parsed.products[0].offers[0].amount, 7.5);
+  assert.equal(parsed.products[0].historicalLow.amount, 2.5);
+  assert.equal(pickLowest(parsed.products[0].offers, {currency: 'usd'}).merchant, 'Fanatical');
+});
+
+test('catalog mode needs no AllKeyShop token and covers consoles', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(String(url));
+    const href = String(url);
+    if (href.includes('/blog/')) {
+      return {
+        ok: true,
+        async text() {
+          if (href.includes('buy-hades/') && !href.includes('ps5')) {
+            return `{"id":9,"originalPrice":12,"merchant":1,"merchantName":"G2A","edition":"1","region":"2","price":10,"priceCard":10.94,"dispo":1,"account":false,"activationPlatform":"steam"}`;
+          }
+          return '';
+        },
+      };
+    }
+    const target = new URL(url);
+    const os = target.searchParams.get('operating_systems') || '';
+    const name = target.searchParams.get('search_name') || '';
+    let products = [];
+    if (os.includes('pc') && name.toLowerCase() === 'hades') {
+      products = [{
+        id: 26712,
+        name: 'Hades',
+        link: 'https://www.allkeyshop.com/blog/buy-hades/',
+        type: 'game',
+        offers: [{merchant: {name: 'G2A'}, price: 10.94, region: {name: 'Steam Global'}, stock_status: 'in_stock'}],
+        historical_low_offers: [{merchant: {name: 'K4G'}, price: 2.72}],
+      }];
+    } else if (os.includes('playstation')) {
+      products = [{
+        id: 85105,
+        name: 'Hades PS5',
+        link: 'https://www.allkeyshop.com/blog/buy-hades-ps5/',
+        type: 'game',
+        offers: [{merchant: {name: 'Amazon.com'}, price: 19.99, stock_status: 'in_stock'}],
+      }];
+    } else if (os.includes('xbox')) {
+      products = [{
+        id: 1,
+        name: 'Hades Xbox Series',
+        type: 'game',
+        offers: [{merchant: {name: 'CDKeys'}, price: 12.48, stock_status: 'in_stock'}],
+      }];
+    } else if (os.includes('switch')) {
+      products = [{
+        id: 2,
+        name: 'Hades Nintendo Switch',
+        type: 'game',
+        offers: [{merchant: {name: 'Amazon.com'}, price: 24.99, stock_status: 'in_stock'}],
+      }];
+    }
+    return {
+      ok: true,
+      async json() {
+        return {products, pagination: {total: products.length}};
+      },
+      async text() {
+        return '';
+      },
+    };
+  };
+  const aks = createAllKeyShop({
+    token: '',
+    currency: 'usd',
+    fetchImpl,
+    catalogUrl: 'https://www.allkeyshop.com/api/v2-1-250304/vakrs_catalogv2.php',
+    minIntervalMs: 0,
+  });
+  assert.equal(aks.mode, 'catalog');
+  const pc = await aks.lowest({title: 'Hades', platform: 'pc', pickFirst: true});
+  assert.equal(pc.offer.amount, 10.94);
+  assert.equal(pc.offer.merchant, 'G2A');
+  assert.match(pc.offer.url, /allkeyshop\.com/);
+  const ps = await aks.lowest({title: 'Hades', platform: 'playstation', pickFirst: true});
+  assert.equal(ps.offer.amount, 19.99);
+  assert.equal(await aks.freeDeals().then((rows) => rows.length), 0);
+  assert.ok(calls.some((url) => url.includes('operating_systems=pc')));
+  assert.ok(calls.some((url) => url.includes('playstation-5')));
+});
+
+test('without an AllKeyShop key the quote uses IsThereAnyDeal for PC only', async () => {
+  const itad = {
+    async resolve() {
+      return {id: 'gid-1', title: 'Hades', ambiguous: false, matches: []};
+    },
+    async pricesFor() {
+      return new Map([['gid-1', [
+        {source: 'itad', merchant: 'Steam', amount: 12, currency: 'usd', url: 'https://steam.example', stock: true},
+      ]]]);
+    },
+  };
+  const quote = await buildQuote({
+    link: parseStoreUrl(URLS.steam),
+    allowFuzzy: true,
+    itad,
+    aks: null,
+    hidden: [],
+    currency: 'usd',
+  });
+  assert.equal(quote.itadEnabled, true);
+  assert.equal(quote.aksEnabled, false);
+  assert.equal(quote.lines.pc.amount, 12);
+  assert.equal(quote.lines.pc.sources.includes('itad'), true);
+  assert.equal(quote.lines.playstation, undefined);
+});
+
+test('store filter is applied by the price command', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gpb-'));
+  const store = createStore(path.join(dir, 'state.json'));
+  await store.load();
+  await store.hideShop('g', 'Fanatical');
+  const itad = {
+    async resolve() {
+      return {id: 'gid-1', title: 'Hades', ambiguous: false, matches: []};
+    },
+    async pricesFor() {
+      return new Map([['gid-1', [
+        {source: 'itad', merchant: 'Steam', amount: 12, currency: 'usd', url: 'https://steam.example', stock: true},
+        {source: 'itad', merchant: 'Fanatical', amount: 4, currency: 'usd', url: 'https://fan.example', stock: true},
+      ]]]);
+    },
+  };
+  const text = await handleCommand({
+    name: 'price',
+    args: ['Hades'],
+    prefix: '!',
+    guildId: 'g',
+    userId: 'u',
+    isManager: true,
+    store,
+    itad,
+    aks: null,
+    currency: 'usd',
+    findStoreLink,
+  });
+  assert.match(text, /Steam/);
+  assert.doesNotMatch(text, /Fanatical/);
+});

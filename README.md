@@ -1,0 +1,85 @@
+# Game Price Bot
+
+Fluxer bot that prices a game on PC and, when AllKeyShop has them, on PlayStation, Xbox, and Nintendo.
+
+A server chooses the forums and text channels to watch. A new forum post with an official store link gets a price reply in that post. A store link in a watched text channel gets a reply on that message. Once a day, the bot replies again only when that platform's price is lower than the price it last announced. Closed forum threads are reopened before a price update when the bot has **Manage Threads**.
+
+## Commands
+
+Fluxer has no slash commands. The prefix defaults to `!`.
+
+- `!price <title or store url>`
+- `!freegames`
+- `!pricehistory <title or store url>`
+- `!platforms`
+- `!stores`, `!stores off <shop>`, `!stores on <shop>`, `!stores all`
+- `!watch`, `!watch add #channel`, `!watch remove #channel`
+- `!wishlist`, `!wishlist add <game>`, `!wishlist remove <game>`
+- `!help`
+
+`!stores` and `!watch` are limited to the roles in `MANAGER_ROLE_NAMES`.
+
+Watched channels have to be a forum or a guild text channel. The list is stored per server.
+
+## Price sources
+
+IsThereAnyDeal is required. Register an app at [IsThereAnyDeal](https://isthereanydeal.com/) and set `ITAD_API_KEY`. That covers authorized PC shops and `!pricehistory`.
+
+AllKeyShop is optional. Without a token the bot calls AllKeyShop’s public CatalogV2 JSON (same endpoint the website uses) for key-shop PC prices plus PlayStation, Xbox, and Nintendo, then reads the product page for the full PC offer list. That path is unofficial: the versioned URL can change, links are product pages rather than affiliate URLs, and AllKeyShop may rate-limit or block heavy use.
+
+For tracked affiliate links, create a token in the [AllKeyShop affiliate program](https://affiliate.allkeyshop.com/) and set `AKS_API_TOKEN`. Set `AKS_API_BASE` when the dashboard Search API root differs from the default. Set `AKS_ENABLE_CATALOG=0` to turn off the no-token catalog and keep PC prices on IsThereAnyDeal only.
+
+PC AllKeyShop picks keep **Steam NA** and **Steam Global** keys only. Steam Gift, Steam Account, and other Steam regions are skipped. A key-shop line is labeled as a key reseller.
+
+Official store links that start a watch: Steam, Epic Games Store, Ubisoft Store, EA App, Battle.net, GOG, Microsoft Store, PlayStation Store, Xbox Store, and Nintendo eShop. A title with no store link does not start a watch. Rockstar Launcher links are not tracked.
+
+`PRICE_COUNTRY` chooses the IsThereAnyDeal region and the AllKeyShop activation country. `PRICE_CURRENCY` must match it: `usd` for US, `gbp` for GB, and `eur` otherwise.
+
+## Run
+
+Node.js 22.13 or newer.
+
+```bash
+cp .env.example .env
+# edit .env — FLUXER_INSTANCE_URL, FLUXER_BOT_TOKEN, ITAD_API_KEY
+npm install
+npm test
+npm start
+```
+
+### Docker
+
+```bash
+cp .env.example .env
+# edit .env
+docker compose up -d --build
+```
+
+Create the Fluxer application on your instance, invite it with **Send Messages**, **Send Messages in Threads**, **Embed Links**, and **Manage Threads**, then:
+
+```text
+!watch add #activities
+!price Hades
+```
+
+`SCAN_INTERVAL_MS` defaults to 24 hours. Set `FREE_GAMES_CHANNEL_ID` when the daily pass should also post free games.
+
+## Configuration
+
+Copy `.env.example` to `.env`. Never commit `.env`. Important variables:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `FLUXER_INSTANCE_URL` | yes | Fluxer site URL (discovery) |
+| `FLUXER_BOT_TOKEN` | yes | Bot token from your Fluxer app |
+| `ITAD_API_KEY` | yes | IsThereAnyDeal API key |
+| `AKS_API_TOKEN` | no | AllKeyShop affiliate Search API token |
+| `AKS_ENABLE_CATALOG` | no | `1` (default) uses CatalogV2 when no token; `0` disables it |
+| `PRICE_COUNTRY` / `PRICE_CURRENCY` | no | Default `US` / `usd` |
+| `BOT_PREFIX` | no | Default `!` |
+| `MANAGER_ROLE_NAMES` | no | Comma-separated; default `Admin,Moderator` |
+| `DATA_DIR` | no | Persistent state directory (default `./data`) |
+
+## License
+
+MIT

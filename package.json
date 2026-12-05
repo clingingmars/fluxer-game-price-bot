@@ -1,0 +1,26 @@
+{
+  "name": "fluxer-game-price-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fluxer bot that compares PC and console game prices",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/clingingmars/fluxer-game-price-bot.git"
+  },
+  "bugs": {
+    "url": "https://github.com/clingingmars/fluxer-game-price-bot/issues"
+  },
+  "homepage": "https://github.com/clingingmars/fluxer-game-price-bot#readme",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@fluxerjs/core": "^3.4.0"
+  }
+}
