@@ -1,6 +1,7 @@
 /** AllKeyShop client: affiliate Search API when a token is set, else public CatalogV2. */
 
 import {isKeyShop, pickLowest} from './compare.js';
+import {bestTitleMatch} from './parse.js';
 
 const DEFAULT_AFFILIATE_BASE = 'https://api.allkeyshop.com/affiliate/v1';
 const DEFAULT_CATALOG_URL = 'https://www.allkeyshop.com/api/v2-1-250304/vakrs_catalogv2.php';
@@ -347,41 +348,23 @@ export function pickAksProduct(products, title, {byId = false, pickFirst = false
   if (byId) return {product: list[0], ambiguous: false, matches: []};
   const games = list.filter((row) => !row.type || row.type === 'game');
   const pool = games.length ? games : list;
-  const exact = title
-    ? pool.filter((row) => titlesMatch(row.title, title))
-    : [];
-  if (exact.length === 1) return {product: exact[0], ambiguous: false, matches: []};
-  if (exact.length > 1 && !pickFirst) {
+  const matched = title ? bestTitleMatch(pool, title) : [];
+  if (matched.length === 1) return {product: matched[0], ambiguous: false, matches: []};
+  if (matched.length > 1) {
+    if (pickFirst) return {product: matched[0], ambiguous: false, matches: []};
     return {
       product: null,
       ambiguous: true,
-      matches: exact.slice(0, 5).map((row) => ({id: row.id, title: row.title})),
+      matches: matched.slice(0, 5).map((row) => ({id: row.id, title: row.title})),
     };
   }
-  if (pool.length === 1) return {product: pool[0], ambiguous: false, matches: []};
-  if (pickFirst) return {product: exact[0] || pool[0], ambiguous: false, matches: []};
+  if (!title && pool.length === 1) return {product: pool[0], ambiguous: false, matches: []};
+  if (pickFirst || pool.length <= 1) return {product: null, ambiguous: false, matches: []};
   return {
     product: null,
     ambiguous: true,
     matches: pool.slice(0, 5).map((row) => ({id: row.id, title: row.title})),
   };
-}
-
-function titlesMatch(productTitle, query) {
-  const a = normalizeTitle(productTitle);
-  const b = normalizeTitle(query);
-  if (!a || !b) return false;
-  if (a === b) return true;
-  // Catalog often suffixes platform, e.g. "Hades PS5" / "Hades Nintendo Switch".
-  return a.startsWith(`${b} `) || a.startsWith(`${b}:`);
-}
-
-function normalizeTitle(value) {
-  return String(value || '')
-    .toLowerCase()
-    .replace(/['’]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 function productRows(body) {
