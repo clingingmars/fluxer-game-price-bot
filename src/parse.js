@@ -135,18 +135,29 @@ function consoleLink(id, productId, titleGuess) {
   };
 }
 
-export function findStoreLink(text) {
+export function findStoreLinks(text) {
   const urls = String(text || '').match(/https?:\/\/[^\s<>]+/gi) || [];
+  const links = [];
+  const seen = new Set();
   let unsupported = null;
   for (const raw of urls) {
     const link = parseStoreUrl(raw);
     if (!link) continue;
     if (link.unsupported) {
-      unsupported = link;
+      unsupported = unsupported || link;
       continue;
     }
-    return link;
+    const key = `${link.id}:${link.productId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    links.push(link);
   }
+  return {links, unsupported};
+}
+
+export function findStoreLink(text) {
+  const {links, unsupported} = findStoreLinks(text);
+  if (links.length) return links[0];
   return unsupported;
 }
 
@@ -170,27 +181,27 @@ export function resolveWatch(input) {
   const forum = watched.find((channel) => channel.kind === 'forum' && channel.id === input.parentId);
   if (forum) {
     const starter = String(input.messageId) === String(input.channelId) || Number(input.messageType) === THREAD_STARTER;
-    if (!starter) return null;
-    return finishWatch(input, 'thread', `${input.threadName || ''}\n${input.content || ''}`);
+    const text = starter ? `${input.threadName || ''}\n${input.content || ''}` : (input.content || '');
+    return finishWatch(input, 'thread', text, starter);
   }
   const text = watched.find((channel) => channel.kind === 'text' && channel.id === input.channelId);
-  if (!text) return null;
-  return finishWatch(input, 'reply', input.content || '');
+  if (text) return finishWatch(input, 'reply', input.content || '', false);
+  const textThread = watched.find((channel) => channel.kind === 'text' && channel.id === input.parentId);
+  if (textThread) return finishWatch(input, 'thread', input.content || '', false);
+  return null;
 }
 
-function finishWatch(input, replyMode, text) {
+function finishWatch(input, replyMode, text, askLink) {
   const base = {
     replyMode,
     guildId: input.guildId,
     channelId: input.channelId,
     messageId: input.messageId,
   };
-  const link = findStoreLink(text);
-  if (link?.unsupported) return {...base, action: 'unsupported', store: link.label};
-  if (!link) {
-    if (replyMode !== 'thread') return null;
-    const title = String(input.threadName || input.content || '').trim().split('\n')[0];
-    return {...base, action: 'ask-link', title};
-  }
-  return {...base, action: 'watch', link};
+  const {links, unsupported} = findStoreLinks(text);
+  if (links.length) return {...base, action: 'watch', link: links[0], links};
+  if (unsupported) return {...base, action: 'unsupported', store: unsupported.label};
+  if (!askLink) return null;
+  const title = String(input.threadName || input.content || '').trim().split('\n')[0];
+  return {...base, action: 'ask-link', title};
 }
