@@ -99,7 +99,7 @@ export function helpText(prefix) {
     `\`${prefix}stores\` / \`${prefix}stores off <shop>\` / \`${prefix}stores on <shop>\` / \`${prefix}stores all\` — server shop filter`,
     `\`${prefix}watch\` / \`${prefix}watch add #channel\` / \`${prefix}watch remove #channel\` — forums and text channels`,
     `\`${prefix}wishlist\` / \`${prefix}wishlist add <game>\` / \`${prefix}wishlist remove <game>\` — up to 10 games`,
-    'A watched forum prices new posts, and a store link in a later reply is tracked too. Every store link in a message is tracked, so one thread can follow several games. A watched text channel replies to store links. Later drops are checked once a day.',
+    'A watched forum prices new posts, and a store link in a later reply is tracked too. Every store link in a message is tracked, so one thread can follow several games. A watched text channel replies to store links. Later drops are checked once a day; the previous price reply is deleted when a lower price is posted.',
     'ITAD_API_KEY is required. AllKeyShop catalog is used without a token; set AKS_API_TOKEN for the affiliate API.',
   ].join('\n');
 }

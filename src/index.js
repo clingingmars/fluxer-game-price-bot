@@ -173,7 +173,7 @@ async function watchMessage(message) {
       hidden: store.hiddenShops(message.guildId),
       currency: CURRENCY,
     });
-    await message.reply({content: formatQuote(quote), flags: SEND_FLAGS}, {ping: false});
+    const sent = await message.reply({content: formatQuote(quote), flags: SEND_FLAGS}, {ping: false});
     if (quote.ambiguous || !Object.keys(quote.lines).length) continue;
     const lines = {};
     for (const [platform, line] of Object.entries(quote.lines)) lines[platform] = storedLine(line);
@@ -183,6 +183,7 @@ async function watchMessage(message) {
       guildId: message.guildId,
       channelId: decision.channelId,
       messageId: decision.messageId,
+      botMessageId: sent?.id || null,
       replyMode: decision.replyMode,
       title: quote.title,
       lines,
@@ -235,7 +236,15 @@ async function deliver(watch, content) {
   try {
     const channel = await client.channels.fetch(watch.channelId);
     await ensureThreadOpen(channel);
-    await channel.send({
+    if (watch.botMessageId) {
+      try {
+        const previous = await channel.messages.fetch(watch.botMessageId);
+        await previous.delete('Replaced by a lower price update');
+      } catch (error) {
+        console.error('previous price reply delete failed', watch.botMessageId, error?.message || error);
+      }
+    }
+    const sent = await channel.send({
       content,
       flags: SEND_FLAGS,
       allowedMentions: NO_PING,
@@ -244,7 +253,7 @@ async function deliver(watch, content) {
         ? {channelId: watch.channelId, messageId: watch.messageId, guildId: watch.guildId}
         : undefined,
     });
-    return true;
+    return sent?.id || true;
   } catch (error) {
     console.error('price reply failed', watch.channelId, error?.message || error);
     return false;

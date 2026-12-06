@@ -77,7 +77,13 @@ export async function scanOnce({store, itad, aks, currency, deliver, postFree}) 
       continue;
     }
     const sent = await deliver(watch, formatDrops(watch.title, drops));
-    if (sent) await store.saveWatch({...watch, lines});
+    if (sent) {
+      await store.saveWatch({
+        ...watch,
+        lines,
+        botMessageId: typeof sent === 'string' ? sent : watch.botMessageId || null,
+      });
+    }
   }
 
   if (postFree) {
