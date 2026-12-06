@@ -181,15 +181,17 @@ export function resolveWatch(input) {
   const forum = watched.find((channel) => channel.kind === 'forum' && channel.id === input.parentId);
   if (forum) {
     const starter = String(input.messageId) === String(input.channelId) || Number(input.messageType) === THREAD_STARTER;
-    if (!starter) return null;
-    return finishWatch(input, 'thread', `${input.threadName || ''}\n${input.content || ''}`);
+    const text = starter ? `${input.threadName || ''}\n${input.content || ''}` : (input.content || '');
+    return finishWatch(input, 'thread', text, starter);
   }
   const text = watched.find((channel) => channel.kind === 'text' && channel.id === input.channelId);
-  if (!text) return null;
-  return finishWatch(input, 'reply', input.content || '');
+  if (text) return finishWatch(input, 'reply', input.content || '', false);
+  const textThread = watched.find((channel) => channel.kind === 'text' && channel.id === input.parentId);
+  if (textThread) return finishWatch(input, 'thread', input.content || '', false);
+  return null;
 }
 
-function finishWatch(input, replyMode, text) {
+function finishWatch(input, replyMode, text, askLink) {
   const base = {
     replyMode,
     guildId: input.guildId,
@@ -199,7 +201,7 @@ function finishWatch(input, replyMode, text) {
   const {links, unsupported} = findStoreLinks(text);
   if (links.length) return {...base, action: 'watch', link: links[0], links};
   if (unsupported) return {...base, action: 'unsupported', store: unsupported.label};
-  if (replyMode !== 'thread') return null;
+  if (!askLink) return null;
   const title = String(input.threadName || input.content || '').trim().split('\n')[0];
   return {...base, action: 'ask-link', title};
 }

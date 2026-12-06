@@ -110,6 +110,54 @@ test('several store links in one thread are each tracked', () => {
   assert.deepEqual(text.links.map((link) => link.id), ['gog', 'xbox']);
 });
 
+test('a reply or later post in a thread tracks store links only', () => {
+  const watched = [{id: 'forum-1', kind: 'forum'}, {id: 'text-1', kind: 'text'}];
+  const reply = resolveWatch({
+    guildId: 'g',
+    channelId: 'post-1',
+    parentId: 'forum-1',
+    messageId: 'reply-1',
+    content: `also ${URLS.epic}`,
+    threadName: 'Jump Space and Void Crew',
+    watched,
+  });
+  assert.equal(reply.action, 'watch');
+  assert.equal(reply.replyMode, 'thread');
+  assert.equal(reply.channelId, 'post-1');
+  assert.equal(reply.messageId, 'reply-1');
+  assert.deepEqual(reply.links.map((link) => link.id), ['epic']);
+  const several = resolveWatch({
+    guildId: 'g',
+    channelId: 'post-1',
+    parentId: 'forum-1',
+    messageId: 'reply-2',
+    content: `${URLS.gog}\n${URLS.nintendo}`,
+    threadName: URLS.steam,
+    watched,
+  });
+  assert.deepEqual(several.links.map((link) => link.id), ['gog', 'nintendo']);
+  assert.equal(resolveWatch({
+    guildId: 'g',
+    channelId: 'post-1',
+    parentId: 'forum-1',
+    messageId: 'reply-3',
+    content: 'sounds good',
+    threadName: URLS.steam,
+    watched,
+  }), null);
+  const textThread = resolveWatch({
+    guildId: 'g',
+    channelId: 'thread-9',
+    parentId: 'text-1',
+    messageId: 'm9',
+    content: URLS.xbox,
+    watched,
+  });
+  assert.equal(textThread.action, 'watch');
+  assert.equal(textThread.replyMode, 'thread');
+  assert.equal(textThread.links[0].id, 'xbox');
+});
+
 test('a watched text channel replies to the source message and other channels are ignored', () => {
   const watched = [{id: 'text-1', kind: 'text'}];
   const hit = resolveWatch({
