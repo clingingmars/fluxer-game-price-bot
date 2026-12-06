@@ -107,11 +107,20 @@ export function helpText(prefix) {
 function formatPlatform(platform, line) {
   const label = PLATFORM_LABEL[platform] || platform;
   if (line.itadOffer && line.aksOffer) {
+    const cheapest = {
+      amount: line.amount,
+      currency: line.currency,
+      merchant: line.merchant,
+      url: line.url,
+      source: line.source,
+      keyshop: line.keyshop,
+      region: line.region,
+    };
     return [
       `**${label}**`,
       `IsThereAnyDeal: ${offerText(line.itadOffer)}`,
       `AllKeyShop: ${offerText(line.aksOffer)}`,
-      `Cheapest: ${money(line.amount, line.currency)} at ${shopName(line)}`,
+      `Cheapest: ${money(cheapest.amount, cheapest.currency)} at ${shopName(cheapest)}`,
     ].join('\n');
   }
   const offer = line.aksOffer || line.itadOffer || line;

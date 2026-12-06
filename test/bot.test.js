@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {createAllKeyShop, parseAksPayload} from '../src/allkeyshop.js';
 import {handleCommand} from '../src/commands.js';
-import {pickLowest, shouldAnnounce, currenciesAlign, isSteamGift, isSharedAccount, isSteamNaOrGlobal} from '../src/compare.js';
+import {pickLowest, shouldAnnounce, currenciesAlign, isSteamGift, isSharedAccount, isSteamNaOrGlobal, cheapestOf, isStandardEdition} from '../src/compare.js';
 import {parseProductPageOffers} from '../src/allkeyshop.js';
 import {findStoreLink, parseStoreUrl, resolveWatch} from '../src/parse.js';
 import {buildQuote} from '../src/quote.js';
@@ -248,6 +248,27 @@ test('product page offers keep Steam NA and drop gifts', () => {
   assert.equal(best.region, 'Steam NA');
   assert.equal(isSteamGift(offers.find((o) => o.amount === 7.08)), true);
   assert.equal(isSharedAccount(offers.find((o) => o.amount === 1)), true);
+});
+
+test('AllKeyShop numeric editions still beat a higher Steam price', () => {
+  assert.equal(isStandardEdition('5'), true);
+  assert.equal(isStandardEdition('Deluxe'), false);
+  const cheapest = cheapestOf([
+    {source: 'itad', merchant: 'Steam', amount: 19.99, currency: 'usd', edition: 'Standard', stock: true},
+    {
+      source: 'allkeyshop',
+      merchant: 'CJS CDKeys',
+      amount: 12.95,
+      currency: 'usd',
+      edition: '5',
+      region: 'Steam Global',
+      activationPlatform: 'steam',
+      stock: true,
+      keyshop: true,
+    },
+  ]);
+  assert.equal(cheapest.merchant, 'CJS CDKeys');
+  assert.equal(cheapest.amount, 12.95);
 });
 
 test('currencies stay paired with the country', () => {

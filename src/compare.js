@@ -61,10 +61,15 @@ function normalizeRegionKey(region) {
 }
 
 export function isStandardEdition(edition) {
-  if (!edition) return true;
-  const text = String(edition);
-  if (/deluxe|ultimate|gold|premium|complete|collector|goty|definitive/i.test(text)) return false;
-  return /standard|base|regular/i.test(text) || text.trim() === '';
+  if (edition == null || edition === '') return true;
+  const text = String(edition).trim();
+  // AllKeyShop often uses numeric edition ids ("1", "5"); those are base SKUs, not deluxe packs.
+  if (/^\d+$/.test(text)) return true;
+  // Only skip clearly expanded editions when a plainer one exists in the same pool.
+  if (/deluxe|ultimate|gold|premium|complete|collector|goty|definitive|super\s*edition|game of the year/i.test(text)) {
+    return false;
+  }
+  return true;
 }
 
 export function isKeyShop(offer) {
