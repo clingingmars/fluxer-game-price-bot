@@ -206,6 +206,35 @@ test('announce only when the price is lower and a missing source is not a drop',
   }), true);
 });
 
+test('announce when the cheapest store or source changes, even at the same or a higher price', () => {
+  const prev = {amount: 12.95, merchant: 'CJS CDKeys', source: 'allkeyshop', sources: ['itad', 'allkeyshop']};
+  const ok = {itad: 'ok', allkeyshop: 'ok'};
+  assert.equal(shouldAnnounce(prev, {
+    statuses: ok,
+    cheapest: {amount: 12.95, merchant: 'CJS CDKeys', source: 'allkeyshop'},
+  }), false);
+  assert.equal(shouldAnnounce(prev, {
+    statuses: ok,
+    cheapest: {amount: 12.95, merchant: 'K4G', source: 'allkeyshop'},
+  }), true);
+  assert.equal(shouldAnnounce(prev, {
+    statuses: ok,
+    cheapest: {amount: 14.5, merchant: 'K4G', source: 'allkeyshop'},
+  }), true);
+  assert.equal(shouldAnnounce(prev, {
+    statuses: ok,
+    cheapest: {amount: 12.95, merchant: 'CJS CDKeys', source: 'itad'},
+  }), true);
+  assert.equal(shouldAnnounce(prev, {
+    statuses: {itad: 'failed', allkeyshop: 'ok'},
+    cheapest: {amount: 12.95, merchant: 'K4G', source: 'allkeyshop'},
+  }), false);
+  assert.equal(shouldAnnounce(prev, {
+    statuses: ok,
+    cheapest: {amount: 15, merchant: 'CJS CDKeys', source: 'allkeyshop'},
+  }), false);
+});
+
 test('a server shop filter removes that shop, and standard editions win', () => {
   const offers = [
     {source: 'allkeyshop', merchant: 'Fanatical', amount: 4, currency: 'usd', edition: 'Deluxe', stock: true},

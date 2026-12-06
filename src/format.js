@@ -37,10 +37,18 @@ export function formatDrops(title, drops) {
   return drops.map((drop) => {
     const shop = shopName(drop.cheapest);
     const link = drop.cheapest.url ? `\n${drop.cheapest.url}` : '';
+    const was = drop.previousMerchant
+      ? `${money(drop.previous, drop.previousCurrency || drop.cheapest.currency)} at ${drop.previousMerchant}`
+      : money(drop.previous, drop.previousCurrency || drop.cheapest.currency);
+    const label = PLATFORM_LABEL[drop.platform] || drop.platform;
+    const lower = Number(drop.cheapest.amount) < Number(drop.previous);
+    const headline = lower
+      ? `${label} is now ${money(drop.cheapest.amount, drop.cheapest.currency)} at ${shop}.`
+      : `${label} cheapest moved to ${shop} at ${money(drop.cheapest.amount, drop.cheapest.currency)}.`;
     return [
       `**${title}**`,
-      `${PLATFORM_LABEL[drop.platform] || drop.platform} is now ${money(drop.cheapest.amount, drop.cheapest.currency)} at ${shop}.`,
-      `Was ${money(drop.previous, drop.cheapest.currency)}.${link}`,
+      headline,
+      `Was ${was}.${link}`,
     ].join('\n');
   }).join('\n\n');
 }

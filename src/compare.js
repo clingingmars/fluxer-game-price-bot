@@ -112,9 +112,22 @@ export function cheapestOf(offers) {
   return pickLowest(offers.filter(Boolean), {});
 }
 
+function shopKey(offer) {
+  if (!offer?.merchant) return '';
+  return `${offer.source || ''}:${String(offer.merchant).trim().toLowerCase()}`;
+}
+
+/** True when the cheapest offer comes from a different store or price source. */
+export function cheapestShopChanged(prev, cheapest) {
+  const before = shopKey(prev);
+  const after = shopKey(cheapest);
+  return Boolean(before && after && before !== after);
+}
+
 /**
- * Announce when every source that produced the last price refreshed
- * and the new lowest amount is strictly lower.
+ * Announce when every source that produced the last price refreshed and the
+ * lowest price is strictly lower, or the cheapest offer moved to a different
+ * store or source (even if the amount is the same or higher).
  * A skipped source was not configured, so it is not required.
  */
 export function shouldAnnounce(prev, next) {
@@ -122,7 +135,8 @@ export function shouldAnnounce(prev, next) {
   for (const source of prev.sources || []) {
     if (next.statuses?.[source] !== 'ok') return false;
   }
-  return Number(next.cheapest.amount) < Number(prev.amount);
+  if (Number(next.cheapest.amount) < Number(prev.amount)) return true;
+  return cheapestShopChanged(prev, next.cheapest);
 }
 
 export function lineSources(itadStatus, aksStatus, itadOffer, aksOffer, previous = []) {

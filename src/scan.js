@@ -58,7 +58,13 @@ export async function scanOnce({store, itad, aks, currency, deliver, postFree}) 
         }
         continue;
       }
-      drops.push({platform, cheapest: decision.cheapest, previous: prev.amount});
+      drops.push({
+        platform,
+        cheapest: decision.cheapest,
+        previous: prev.amount,
+        previousMerchant: prev.merchant || null,
+        previousCurrency: prev.currency || decision.cheapest.currency,
+      });
       lines[platform] = {
         ...prev,
         aksProductId,
