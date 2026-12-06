@@ -47,6 +47,8 @@ npm test
 npm start
 ```
 
+Pull requests and pushes to `main` run `npm test` on GitHub Actions. The tests do not need API keys.
+
 ### Docker
 
 ```bash
