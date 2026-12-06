@@ -63,6 +63,13 @@ test('an Xbox slug with extra words stays on that game', () => {
   assert.equal(itad.ambiguous, false);
 });
 
+test('help is pricehelp, and the shared help command is ignored', async () => {
+  const text = await handleCommand({name: 'pricehelp', args: [], prefix: '!'});
+  assert.match(text, /Game Price Bot/);
+  assert.match(text, /!pricehelp/);
+  assert.equal(await handleCommand({name: 'help', args: [], prefix: '!', itad: {}}), null);
+});
+
 test('a bare title or AllKeyShop link does not start a watch', () => {
   const watched = [{id: 'forum-1', kind: 'forum'}, {id: 'text-1', kind: 'text'}];
   const forum = resolveWatch({

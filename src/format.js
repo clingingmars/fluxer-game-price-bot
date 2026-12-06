@@ -100,6 +100,7 @@ export function formatPlatforms(hidden) {
 export function helpText(prefix) {
   return [
     '**Game Price Bot**',
+    `\`${prefix}pricehelp\` — this list`,
     `\`${prefix}price <title or store url>\` — PC prices, plus PlayStation, Xbox, and Nintendo when AllKeyShop is configured`,
     `\`${prefix}freegames\` — current free games`,
     `\`${prefix}pricehistory <title or store url>\` — recent changes and the historical low`,
