@@ -15,7 +15,7 @@ Fluxer has no slash commands. The prefix defaults to `!`.
 - `!stores`, `!stores off <shop>`, `!stores on <shop>`, `!stores all`
 - `!watch`, `!watch add #channel`, `!watch remove #channel`
 - `!wishlist`, `!wishlist add <game>`, `!wishlist remove <game>`
-- `!help`
+- `!pricehelp`
 
 `!stores` and `!watch` are limited to the roles in `MANAGER_ROLE_NAMES`.
 

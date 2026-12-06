@@ -7,7 +7,7 @@ import {buildQuote} from './quote.js';
 export async function handleCommand(ctx) {
   const name = String(ctx.name || '').toLowerCase();
   const args = ctx.args || [];
-  if (name === 'help') return helpText(ctx.prefix);
+  if (name === 'pricehelp') return helpText(ctx.prefix);
   if (name === 'platforms') return formatPlatforms(ctx.store.hiddenShops(ctx.guildId));
   if (name === 'stores') return stores(ctx, args);
   if (name === 'watch') return watch(ctx, args);

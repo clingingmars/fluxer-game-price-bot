@@ -95,7 +95,7 @@ client.on(Events.MessageCreate, async (message) => {
 });
 
 function profileBio() {
-  return `Compares PC and console game prices. Try \`${PREFIX}help\``;
+  return `Compares PC and console game prices. Try \`${PREFIX}pricehelp\``;
 }
 
 /** Server profile line, same shape as the link and meeting bots' bio. */
@@ -128,7 +128,7 @@ client.on(Events.Ready, () => {
   try {
     client.user?.setPresence?.({
       status: 'online',
-      activities: [{name: `${PREFIX}help`, type: 0}],
+      activities: [{name: `${PREFIX}pricehelp`, type: 0}],
     });
   } catch (err) {
     console.error('presence failed', err);
