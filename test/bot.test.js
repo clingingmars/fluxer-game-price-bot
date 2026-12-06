@@ -86,6 +86,30 @@ test('a PC link and a console link both start a full watch', () => {
   assert.equal(consoleLink.link.side, 'console');
 });
 
+test('several store links in one thread are each tracked', () => {
+  const watched = [{id: 'forum-1', kind: 'forum'}, {id: 'text-1', kind: 'text'}];
+  const thread = resolveWatch({
+    guildId: 'g',
+    channelId: 'post-1',
+    parentId: 'forum-1',
+    messageId: 'post-1',
+    content: `${URLS.steam}\n${URLS.epic}\n${URLS.steam}\n${URLS.playstation}`,
+    threadName: 'Jump Space and Void Crew',
+    watched,
+  });
+  assert.equal(thread.action, 'watch');
+  assert.deepEqual(thread.links.map((link) => link.id), ['steam', 'epic', 'playstation']);
+  const text = resolveWatch({
+    guildId: 'g',
+    channelId: 'text-1',
+    messageId: 'm1',
+    content: `${URLS.gog} ${URLS.xbox}`,
+    watched,
+  });
+  assert.equal(text.replyMode, 'reply');
+  assert.deepEqual(text.links.map((link) => link.id), ['gog', 'xbox']);
+});
+
 test('a watched text channel replies to the source message and other channels are ignored', () => {
   const watched = [{id: 'text-1', kind: 'text'}];
   const hit = resolveWatch({

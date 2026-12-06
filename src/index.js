@@ -163,27 +163,31 @@ async function watchMessage(message) {
     await message.reply({content: formatAskLink(match), flags: SEND_FLAGS}, {ping: false});
     return;
   }
-  const quote = await buildQuote({
-    link: decision.link,
-    allowFuzzy: true,
-    itad,
-    aks,
-    hidden: store.hiddenShops(message.guildId),
-    currency: CURRENCY,
-  });
-  await message.reply({content: formatQuote(quote), flags: SEND_FLAGS}, {ping: false});
-  if (quote.ambiguous || !Object.keys(quote.lines).length) return;
-  const lines = {};
-  for (const [platform, line] of Object.entries(quote.lines)) lines[platform] = storedLine(line);
-  await store.saveWatch({
-    id: `${message.guildId}:${message.id}`,
-    guildId: message.guildId,
-    channelId: decision.channelId,
-    messageId: decision.messageId,
-    replyMode: decision.replyMode,
-    title: quote.title,
-    lines,
-  });
+  const links = decision.links?.length ? decision.links : [decision.link];
+  for (let i = 0; i < links.length; i += 1) {
+    const quote = await buildQuote({
+      link: links[i],
+      allowFuzzy: true,
+      itad,
+      aks,
+      hidden: store.hiddenShops(message.guildId),
+      currency: CURRENCY,
+    });
+    await message.reply({content: formatQuote(quote), flags: SEND_FLAGS}, {ping: false});
+    if (quote.ambiguous || !Object.keys(quote.lines).length) continue;
+    const lines = {};
+    for (const [platform, line] of Object.entries(quote.lines)) lines[platform] = storedLine(line);
+    const suffix = links.length > 1 ? `:${i}` : '';
+    await store.saveWatch({
+      id: `${message.guildId}:${message.id}${suffix}`,
+      guildId: message.guildId,
+      channelId: decision.channelId,
+      messageId: decision.messageId,
+      replyMode: decision.replyMode,
+      title: quote.title,
+      lines,
+    });
+  }
 }
 
 async function suggest(title) {
