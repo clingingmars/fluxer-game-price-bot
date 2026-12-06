@@ -3,11 +3,12 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {createAllKeyShop, parseAksPayload} from '../src/allkeyshop.js';
+import {createAllKeyShop, parseAksPayload, pickAksProduct} from '../src/allkeyshop.js';
 import {handleCommand} from '../src/commands.js';
 import {pickLowest, shouldAnnounce, currenciesAlign, isSteamGift, isSharedAccount, isSteamNaOrGlobal, cheapestOf, isStandardEdition} from '../src/compare.js';
 import {parseProductPageOffers} from '../src/allkeyshop.js';
 import {findStoreLink, parseStoreUrl, resolveWatch} from '../src/parse.js';
+import {pickSearch} from '../src/itad.js';
 import {buildQuote} from '../src/quote.js';
 import {createStore} from '../src/store.js';
 
@@ -36,6 +37,30 @@ test('official storefront URLs identify the host store', () => {
   assert.equal(parseStoreUrl(URLS.playstation).platform, 'playstation');
   assert.equal(parseStoreUrl(URLS.xbox).side, 'console');
   assert.equal(parseStoreUrl(URLS.nintendo).platform, 'nintendo');
+});
+
+test('an Xbox slug with extra words stays on that game', () => {
+  const url = 'https://www.xbox.com/en-US/games/store/minecraft-for-windows/9nblggh2jhxj';
+  const link = parseStoreUrl(url);
+  assert.equal(link.id, 'xbox');
+  assert.equal(link.titleGuess, 'minecraft for windows');
+  const products = [
+    {id: '213060', title: 'Call of Duty Modern Warfare 4', type: 'game'},
+    {id: '190422', title: '007 First Light', type: 'game'},
+    {id: '216', title: 'Minecraft', type: 'game'},
+    {id: '29199', title: 'Minecraft Dungeons', type: 'game'},
+  ];
+  const picked = pickAksProduct(products, link.titleGuess, {pickFirst: true});
+  assert.equal(picked.product.title, 'Minecraft');
+  assert.equal(picked.ambiguous, false);
+  const unrelated = pickAksProduct(products.slice(0, 2), link.titleGuess, {pickFirst: true});
+  assert.equal(unrelated.product, null);
+  const itad = pickSearch([
+    {id: 'cod', title: 'Call of Duty', type: 'game'},
+    {id: 'mc', title: 'Minecraft', type: 'game'},
+  ], link.titleGuess);
+  assert.equal(itad.title, 'Minecraft');
+  assert.equal(itad.ambiguous, false);
 });
 
 test('a bare title or AllKeyShop link does not start a watch', () => {

@@ -28,6 +28,38 @@ export function titleFromSlug(slug) {
     .trim();
 }
 
+export function normalizeGameTitle(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Catalog rows whose names agree with the query.
+ * "Hades PS5" agrees with "Hades". "minecraft for windows" agrees with "Minecraft".
+ * Unrelated rows are left out, even when the search list leads with a more popular game.
+ */
+export function bestTitleMatch(items, query) {
+  const list = items || [];
+  const wanted = normalizeGameTitle(query);
+  if (!wanted) return [];
+  const nameOf = (item) => normalizeGameTitle(item?.title);
+  const exact = list.filter((item) => {
+    const name = nameOf(item);
+    return name === wanted || name.startsWith(`${wanted} `) || name.startsWith(`${wanted}:`);
+  });
+  if (exact.length) return exact;
+  const extended = list.filter((item) => {
+    const name = nameOf(item);
+    return name.length >= 3 && (wanted.startsWith(`${name} `) || wanted.startsWith(`${name}:`));
+  });
+  if (!extended.length) return [];
+  const longest = Math.max(...extended.map((item) => nameOf(item).length));
+  return extended.filter((item) => nameOf(item).length === longest);
+}
+
 function cleanUrl(raw) {
   return String(raw || '').replace(/[),.]+$/g, '');
 }

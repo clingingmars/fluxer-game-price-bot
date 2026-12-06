@@ -1,5 +1,7 @@
 /** IsThereAnyDeal client. Pass fetchImpl in tests. */
 
+import {bestTitleMatch} from './parse.js';
+
 const BASE = 'https://api.isthereanydeal.com';
 
 export function createItad({key, country = 'US', fetchImpl = fetch, base = BASE} = {}) {
@@ -111,15 +113,17 @@ function gameHit(game) {
 export function pickSearch(rows, title) {
   const games = rows.filter((row) => !row.type || row.type === 'game');
   const pool = games.length ? games : rows;
-  const exact = pool.filter((row) => row.title?.toLowerCase() === String(title).toLowerCase());
-  if (exact.length === 1) return gameHit(exact[0]);
-  if (pool.length === 1) return gameHit(pool[0]);
+  const equal = pool.filter((row) => row.title?.toLowerCase() === String(title || '').toLowerCase());
+  if (equal.length === 1) return gameHit(equal[0]);
+  const matched = bestTitleMatch(pool, title);
+  if (matched.length === 1) return gameHit(matched[0]);
   if (!pool.length) return {id: null, title: null, ambiguous: false, matches: []};
+  const choices = matched.length > 1 ? matched : pool;
   return {
     id: null,
     title: null,
     ambiguous: true,
-    matches: pool.slice(0, 5).map((row) => ({id: row.id, title: row.title})),
+    matches: choices.slice(0, 5).map((row) => ({id: row.id, title: row.title})),
   };
 }
 
