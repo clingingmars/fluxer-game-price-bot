@@ -7,6 +7,7 @@ import {assertNotRoot} from './account.js';
 import {createAllKeyShop} from './allkeyshop.js';
 import {handleCommand} from './commands.js';
 import {currenciesAlign, expectedCurrency} from './compare.js';
+import {replacePricePost} from './deliver.js';
 import {formatAskLink, formatQuote} from './format.js';
 import {createItad} from './itad.js';
 import {findStoreLink, resolveWatch} from './parse.js';
@@ -193,12 +194,14 @@ async function watchMessage(message) {
     const lines = {};
     for (const [platform, line] of Object.entries(quote.lines)) lines[platform] = storedLine(line);
     const suffix = links.length > 1 ? `:${i}` : '';
+    const botMessageId = sent?.id != null ? String(sent.id) : null;
     await store.saveWatch({
       id: `${message.guildId}:${message.id}${suffix}`,
       guildId: message.guildId,
       channelId: decision.channelId,
       messageId: decision.messageId,
-      botMessageId: sent?.id || null,
+      botMessageId,
+      botMessageIds: botMessageId ? [botMessageId] : [],
       replyMode: decision.replyMode,
       title: quote.title,
       lines,
@@ -251,15 +254,7 @@ async function deliver(watch, content) {
   try {
     const channel = await client.channels.fetch(watch.channelId);
     await ensureThreadOpen(channel);
-    if (watch.botMessageId) {
-      try {
-        const previous = await channel.messages.fetch(watch.botMessageId);
-        await previous.delete('Replaced by a lower price update');
-      } catch (error) {
-        console.error('previous price reply delete failed', watch.botMessageId, error?.message || error);
-      }
-    }
-    const sent = await channel.send({
+    return await replacePricePost(channel, watch, () => channel.send({
       content,
       flags: SEND_FLAGS,
       allowedMentions: NO_PING,
@@ -267,8 +262,7 @@ async function deliver(watch, content) {
       replyTo: watch.replyMode === 'reply'
         ? {channelId: watch.channelId, messageId: watch.messageId, guildId: watch.guildId}
         : undefined,
-    });
-    return sent?.id || true;
+    }));
   } catch (error) {
     console.error('price reply failed', watch.channelId, error?.message || error);
     return false;
