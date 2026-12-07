@@ -11,7 +11,7 @@ import {parseProductPageOffers} from '../src/allkeyshop.js';
 import {findStoreLink, parseStoreUrl, resolveWatch} from '../src/parse.js';
 import {pickSearch} from '../src/itad.js';
 import {buildQuote} from '../src/quote.js';
-import {createStore} from '../src/store.js';
+import {assertDataWritable, createStore} from '../src/store.js';
 
 const URLS = {
   steam: 'https://store.steampowered.com/app/1091500/Cyberpunk_2077/',
@@ -68,6 +68,23 @@ test('the bot refuses to run as root', () => {
   assert.throws(() => assertNotRoot(0), /Refusing to run as root/);
   assert.doesNotThrow(() => assertNotRoot(1000));
   assert.doesNotThrow(() => assertNotRoot(null));
+});
+
+test('the bot refuses a data directory it cannot write', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'price-data-'));
+  const nested = path.join(dir, 'nested');
+  try {
+    await assertDataWritable(nested);
+    const entries = await fs.readdir(nested);
+    assert.equal(entries.length, 0);
+    // Root bypasses directory mode bits, so the denial case only applies to other users.
+    if (typeof process.getuid === 'function' && process.getuid() === 0) return;
+    await fs.chmod(nested, 0o555);
+    await assert.rejects(() => assertDataWritable(nested), /Cannot write/);
+  } finally {
+    await fs.chmod(nested, 0o755).catch(() => {});
+    await fs.rm(dir, {recursive: true, force: true});
+  }
 });
 
 test('help is pricehelp, and the shared help command is ignored', async () => {
