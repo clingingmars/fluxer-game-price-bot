@@ -14,7 +14,9 @@ services:
     cap_drop:
       - ALL
     cap_add:
+      # CHOWN sets the owner. DAC_READ_SEARCH walks a 700 or 750 tree root cannot list.
       - CHOWN
+      - DAC_READ_SEARCH
     security_opt:
       - no-new-privileges:true
 
