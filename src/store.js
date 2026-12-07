@@ -10,6 +10,23 @@ function empty() {
   return {guilds: {}, watches: [], wishlists: {}, lastScanAt: null};
 }
 
+/** Throw when the process cannot create a file in the state directory. */
+export async function assertDataWritable(dir) {
+  const probe = path.join(dir, `.write-probe-${process.pid}`);
+  try {
+    await fs.mkdir(dir, {recursive: true});
+    await fs.writeFile(probe, 'ok');
+  } catch (error) {
+    const denied = new Error(
+      `Cannot write ${dir} (${error.code || error.message}). The data directory has to be owned by the user running the bot.`,
+    );
+    denied.code = error.code || 'EACCES';
+    throw denied;
+  } finally {
+    await fs.unlink(probe).catch(() => {});
+  }
+}
+
 export function createStore(file) {
   let state = empty();
   let chain = Promise.resolve();

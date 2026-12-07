@@ -57,7 +57,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-The container never runs as root: the process exits if it is. Compose runs it as `UID:GID` (default 1000, the image's `node` user) with a read-only root filesystem, no capabilities, and `no-new-privileges`. `./data` has to be owned by that user. If your host user is not 1000, set `UID` and `GID` in `.env` (or the shell) to `id -u` and `id -g`. If an older root container created `./data`, fix it with `sudo chown -R <uid>:<gid> data`.
+The bot never runs as root: the process exits if it is, and it exits if it cannot write its data directory. Compose runs a one-shot `data-init` step that gives `./data` to `UID:GID` (default 1000, the image's `node` user), including a directory Docker created as root or one left by an older root container. It then starts the bot as that user with a read-only root filesystem, no capabilities, and `no-new-privileges`. If your host user is not 1000, set `UID` and `GID` in `.env` (or the shell) to `id -u` and `id -g`.
 
 Create the Fluxer application on your instance, invite it with **Send Messages**, **Send Messages in Threads**, **Embed Links**, **Manage Threads**, and **Manage Messages** (so an older price reply can be deleted when a lower price is posted), then:
 

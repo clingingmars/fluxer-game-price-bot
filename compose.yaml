@@ -1,9 +1,32 @@
 services:
+  # A new ./data bind mount is created as root. This step gives it to the bot user, then exits.
+  data-init:
+    image: game-price-bot
+    build: .
+    user: "0:0"
+    entrypoint: ["/bin/chown"]
+    command: ["-R", "${UID:-1000}:${GID:-1000}", "/data"]
+    restart: "no"
+    read_only: true
+    network_mode: none
+    volumes:
+      - ./data:/data
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+    security_opt:
+      - no-new-privileges:true
+
   game-price-bot:
+    image: game-price-bot
     build: .
     restart: unless-stopped
+    depends_on:
+      data-init:
+        condition: service_completed_successfully
     env_file: .env
-    # Match the owner of ./data on the host (defaults to uid/gid 1000, the image's node user).
+    # Same user data-init just gave ./data to. Defaults to the image's node user.
     # Export UID and GID if yours differ: `UID=$(id -u) GID=$(id -g) docker compose up -d --build`
     user: "${UID:-1000}:${GID:-1000}"
     environment:

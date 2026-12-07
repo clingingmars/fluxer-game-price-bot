@@ -13,7 +13,7 @@ import {findStoreLink, resolveWatch} from './parse.js';
 import {memberHasManagerRole} from './permissions.js';
 import {buildQuote, storedLine} from './quote.js';
 import {scanOnce} from './scan.js';
-import {createStore} from './store.js';
+import {assertDataWritable, createStore} from './store.js';
 
 try {
   assertNotRoot();
@@ -47,6 +47,13 @@ if (!currenciesAlign(COUNTRY, CURRENCY)) {
 }
 if (!process.env.ITAD_API_KEY) {
   console.error('ITAD_API_KEY is required');
+  process.exit(1);
+}
+
+try {
+  await assertDataWritable(DATA_DIR);
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
 
