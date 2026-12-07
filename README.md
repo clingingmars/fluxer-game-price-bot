@@ -57,7 +57,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-The container runs as the unprivileged `node` user (uid 1000), and the process exits if it is still root. `./data` has to be writable by that user. If an older root container created it, run `sudo chown -R 1000:1000 data`.
+The container never runs as root: the process exits if it is. Compose runs it as `UID:GID` (default 1000, the image's `node` user) with a read-only root filesystem, no capabilities, and `no-new-privileges`. `./data` has to be owned by that user. If your host user is not 1000, set `UID` and `GID` in `.env` (or the shell) to `id -u` and `id -g`. If an older root container created `./data`, fix it with `sudo chown -R <uid>:<gid> data`.
 
 Create the Fluxer application on your instance, invite it with **Send Messages**, **Send Messages in Threads**, **Embed Links**, **Manage Threads**, and **Manage Messages** (so an older price reply can be deleted when a lower price is posted), then:
 

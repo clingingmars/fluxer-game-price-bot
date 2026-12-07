@@ -3,9 +3,18 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
+    # Match the owner of ./data on the host (defaults to uid/gid 1000, the image's node user).
+    # Export UID and GID if yours differ: `UID=$(id -u) GID=$(id -g) docker compose up -d --build`
+    user: "${UID:-1000}:${GID:-1000}"
     environment:
       DATA_DIR: /data
-    security_opt:
-      - no-new-privileges:true
+      HOME: /tmp
     volumes:
       - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
