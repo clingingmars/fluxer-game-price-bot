@@ -2,7 +2,7 @@
 
 Fluxer bot that prices a game on PC and, when AllKeyShop has them, on PlayStation, Xbox, and Nintendo.
 
-A server chooses the forums and text channels to watch. A new forum post with official store links gets a price reply for each game, and each game is tracked on its own. A later reply in that thread is tracked the same way when it contains a store link. A store link in a watched text channel gets a reply on that message. Several links in one message are each tracked. Once a day, the bot replies again only when that platform's lowest price drops, or when the cheapest offer moves to a different store or price source (an IsThereAnyDeal or AllKeyShop shop), even at the same or a higher price. It deletes its previous price reply first. Closed forum threads are reopened before a price update when the bot has **Manage Threads**.
+A server chooses the forums and text channels to watch. A new forum post with official store links gets a price reply for each game, and each game is tracked on its own. A later reply in that thread is tracked the same way when it contains a store link. A store link in a watched text channel gets a reply on that message. Several links in one message are each tracked. Once a day, the bot replies again only when that platform's lowest price drops, or when the cheapest offer moves to a different store or price source (an IsThereAnyDeal or AllKeyShop shop), even at the same or a higher price. It deletes its earlier price posts for that game first. Closed forum threads are reopened before a price update when the bot has **Manage Threads**.
 
 ## Commands
 

@@ -82,12 +82,13 @@ export async function scanOnce({store, itad, aks, currency, deliver, postFree}) 
       if (JSON.stringify(lines) !== JSON.stringify(watch.lines)) await store.saveWatch({...watch, lines});
       continue;
     }
-    const sent = await deliver(watch, formatDrops(watch.title, drops));
-    if (sent) {
+    const posted = await deliver(watch, formatDrops(watch.title, drops));
+    if (posted?.botMessageIds) {
       await store.saveWatch({
         ...watch,
         lines,
-        botMessageId: typeof sent === 'string' ? sent : watch.botMessageId || null,
+        botMessageId: posted.botMessageId,
+        botMessageIds: posted.botMessageIds,
       });
     }
   }

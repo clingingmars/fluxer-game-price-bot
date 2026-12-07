@@ -9,8 +9,10 @@ import {handleCommand} from '../src/commands.js';
 import {pickLowest, shouldAnnounce, currenciesAlign, isSteamGift, isSharedAccount, isSteamNaOrGlobal, cheapestOf, isStandardEdition} from '../src/compare.js';
 import {parseProductPageOffers} from '../src/allkeyshop.js';
 import {findStoreLink, parseStoreUrl, resolveWatch} from '../src/parse.js';
+import {priceMessageIds, replacePricePost} from '../src/deliver.js';
 import {pickSearch} from '../src/itad.js';
 import {buildQuote} from '../src/quote.js';
+import {scanOnce} from '../src/scan.js';
 import {assertDataWritable, createStore} from '../src/store.js';
 
 const URLS = {
@@ -531,4 +533,107 @@ test('store filter is applied by the price command', async () => {
   });
   assert.match(text, /Steam/);
   assert.doesNotMatch(text, /Fanatical/);
+});
+
+test('a price update deletes the earlier post by id before sending the new one', async () => {
+  const calls = [];
+  const channel = {
+    messages: {
+      async fetch() {
+        calls.push('fetch');
+        const error = new Error('Message old-id not found in channel c');
+        error.statusCode = 404;
+        error.code = 'UNKNOWN_MESSAGE';
+        throw error;
+      },
+    },
+    async bulkDelete(ids) {
+      calls.push(['delete', ...ids]);
+    },
+    async send() {
+      calls.push('send');
+      return {id: 'new-id'};
+    },
+  };
+  const posted = await replacePricePost(channel, {botMessageId: 'old-id'}, () => channel.send());
+  assert.deepEqual(calls, [['delete', 'old-id'], 'send']);
+  assert.equal(posted.botMessageId, 'new-id');
+  assert.deepEqual(posted.botMessageIds, ['new-id']);
+});
+
+test('a failed delete is retried on the next price update', async () => {
+  const channel = {
+    async bulkDelete(ids) {
+      if (ids[0] === 'gone') {
+        const error = new Error('Unknown Message');
+        error.statusCode = 404;
+        error.code = 'UNKNOWN_MESSAGE';
+        throw error;
+      }
+      const error = new Error('missing permission');
+      error.statusCode = 403;
+      throw error;
+    },
+    async send() {
+      return {id: 'new-id'};
+    },
+  };
+  const posted = await replacePricePost(
+    channel,
+    {botMessageId: 'stuck', botMessageIds: ['gone', 'stuck']},
+    () => channel.send(),
+  );
+  assert.deepEqual(priceMessageIds({botMessageId: 'stuck', botMessageIds: ['gone', 'stuck']}), ['gone', 'stuck']);
+  assert.deepEqual(posted.botMessageIds, ['stuck', 'new-id']);
+});
+
+test('a price update stores the new post and any post that is still up', async () => {
+  const watch = {
+    id: 'g:m',
+    guildId: 'g',
+    channelId: 'c',
+    messageId: 'm',
+    botMessageId: 'old-id',
+    title: 'Hades',
+    lines: {
+      pc: {
+        itadId: 'game',
+        amount: 20,
+        currency: 'usd',
+        merchant: 'Steam',
+        source: 'itad',
+        sources: ['itad'],
+        url: 'https://example.com/old',
+      },
+    },
+  };
+  let saved;
+  await scanOnce({
+    store: {
+      watches: () => [watch],
+      hiddenShops: () => [],
+      saveWatch: async (next) => {
+        saved = next;
+      },
+      setLastScan: async () => {},
+    },
+    itad: {
+      async pricesFor() {
+        return new Map([['game', [{
+          source: 'itad',
+          merchant: 'Steam',
+          amount: 5,
+          currency: 'usd',
+          url: 'https://example.com/new',
+          stock: true,
+        }]]]);
+      },
+    },
+    aks: null,
+    currency: 'usd',
+    deliver: async () => ({botMessageId: 'new-id', botMessageIds: ['stuck', 'new-id']}),
+  });
+  assert.equal(saved.botMessageId, 'new-id');
+  assert.deepEqual(saved.botMessageIds, ['stuck', 'new-id']);
+  assert.equal(saved.lines.pc.amount, 5);
 });
