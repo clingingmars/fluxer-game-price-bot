@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import {assertNotRoot} from '../src/account.js';
 import {createAllKeyShop, parseAksPayload, pickAksProduct} from '../src/allkeyshop.js';
 import {handleCommand} from '../src/commands.js';
 import {pickLowest, shouldAnnounce, currenciesAlign, isSteamGift, isSharedAccount, isSteamNaOrGlobal, cheapestOf, isStandardEdition} from '../src/compare.js';
@@ -61,6 +62,12 @@ test('an Xbox slug with extra words stays on that game', () => {
   ], link.titleGuess);
   assert.equal(itad.title, 'Minecraft');
   assert.equal(itad.ambiguous, false);
+});
+
+test('the bot refuses to run as root', () => {
+  assert.throws(() => assertNotRoot(0), /Refusing to run as root/);
+  assert.doesNotThrow(() => assertNotRoot(1000));
+  assert.doesNotThrow(() => assertNotRoot(null));
 });
 
 test('help is pricehelp, and the shared help command is ignored', async () => {

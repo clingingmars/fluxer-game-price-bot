@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {Client, Events, MessageFlags, parsePrefixCommand} from '@fluxerjs/core';
+import {assertNotRoot} from './account.js';
 import {createAllKeyShop} from './allkeyshop.js';
 import {handleCommand} from './commands.js';
 import {currenciesAlign, expectedCurrency} from './compare.js';
@@ -13,6 +14,13 @@ import {memberHasManagerRole} from './permissions.js';
 import {buildQuote, storedLine} from './quote.js';
 import {scanOnce} from './scan.js';
 import {createStore} from './store.js';
+
+try {
+  assertNotRoot();
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 
 loadEnv(path.resolve('.env'));
 

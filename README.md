@@ -57,6 +57,8 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+The container runs as the unprivileged `node` user (uid 1000), and the process exits if it is still root. `./data` has to be writable by that user. If an older root container created it, run `sudo chown -R 1000:1000 data`.
+
 Create the Fluxer application on your instance, invite it with **Send Messages**, **Send Messages in Threads**, **Embed Links**, **Manage Threads**, and **Manage Messages** (so an older price reply can be deleted when a lower price is posted), then:
 
 ```text
