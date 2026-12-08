@@ -109,32 +109,43 @@ function createAffiliateClient({token, currency, country, fetchImpl, base, minIn
 
   async function search(options) {
     return schedule(async () => {
-      const platform = PLATFORM_QUERY[options.platform] || options.platform || 'pc';
-      const query = {
-        platform,
-        operating_system: platform,
-        q: options.productId ? undefined : options.title,
-        product_id: options.productId,
-      };
-      const body = await request(options.productId ? `products/${encodeURIComponent(options.productId)}` : 'search', query);
-      const parsed = parseAksPayload(body, currency);
-      const picked = pickAksProduct(parsed.products, options.title, {
-        byId: Boolean(options.productId),
-        pickFirst: Boolean(options.pickFirst),
-      });
-      if (picked.ambiguous) return {ambiguous: true, matches: picked.matches, offer: null, productId: null, historicalLow: null};
-      const product = picked.product;
-      const offer = pickLowest(product?.offers || [], {hidden: options.hidden, currency});
-      return {
-        ambiguous: false,
-        matches: [],
-        offer,
-        productId: product?.id || null,
-        title: product?.title || options.title || null,
-        historicalLow: product?.historicalLow || null,
-        mode: 'affiliate',
-      };
+      const result = await searchOnce(options);
+      if (result.idTitleMismatch && options.productId && options.title) {
+        return searchOnce({...options, productId: undefined});
+      }
+      return result;
     });
+  }
+
+  async function searchOnce(options) {
+    const platform = PLATFORM_QUERY[options.platform] || options.platform || 'pc';
+    const query = {
+      platform,
+      operating_system: platform,
+      q: options.productId ? undefined : options.title,
+      product_id: options.productId,
+    };
+    const body = await request(options.productId ? `products/${encodeURIComponent(options.productId)}` : 'search', query);
+    const parsed = parseAksPayload(body, currency);
+    const picked = pickAksProduct(parsed.products, options.title, {
+      byId: Boolean(options.productId),
+      pickFirst: Boolean(options.pickFirst),
+    });
+    if (picked.idTitleMismatch) {
+      return {ambiguous: false, matches: [], offer: null, productId: null, historicalLow: null, idTitleMismatch: true};
+    }
+    if (picked.ambiguous) return {ambiguous: true, matches: picked.matches, offer: null, productId: null, historicalLow: null};
+    const product = picked.product;
+    const offer = pickLowest(product?.offers || [], {hidden: options.hidden, currency});
+    return {
+      ambiguous: false,
+      matches: [],
+      offer,
+      productId: product?.id || null,
+      title: product?.title || options.title || null,
+      historicalLow: product?.historicalLow || null,
+      mode: 'affiliate',
+    };
   }
 
   return {
@@ -208,40 +219,59 @@ function createCatalogClient({currency, fetchImpl, catalogUrl, minIntervalMs}) {
 
   async function search(options) {
     return schedule(async () => {
-      const platform = options.platform || 'pc';
-      const osList = CATALOG_OS[platform] || CATALOG_OS.pc;
-      const query = options.productId
-        ? {id: options.productId, operating_systems: osList.join(',')}
-        : {
-            search_name: options.title,
-            operating_systems: osList.join(','),
-          };
-      const body = await catalog(query);
-      const parsed = parseAksPayload(body, currency);
-      const picked = pickAksProduct(parsed.products, options.title, {
-        byId: Boolean(options.productId),
-        pickFirst: Boolean(options.pickFirst),
-      });
-      if (picked.ambiguous) {
-        return {ambiguous: true, matches: picked.matches, offer: null, productId: null, historicalLow: null, mode: 'catalog'};
+      const result = await searchOnce(options);
+      if (result.idTitleMismatch && options.productId && options.title) {
+        return searchOnce({...options, productId: undefined});
       }
-      const product = picked.product;
-      // CatalogV2 returns one "best" card (often a Steam Gift). Product pages list all keys.
-      const offers = platform === 'pc'
-        ? await fetchProductOffers(product)
-        : (product?.offers || []);
-      const offer = pickLowest(offers, {hidden: options.hidden, currency});
-      if (offer && !offer.url && product?.link) offer.url = product.link;
+      return result;
+    });
+  }
+
+  async function searchOnce(options) {
+    const platform = options.platform || 'pc';
+    const osList = CATALOG_OS[platform] || CATALOG_OS.pc;
+    const query = options.productId
+      ? {id: options.productId, operating_systems: osList.join(',')}
+      : {
+          search_name: options.title,
+          operating_systems: osList.join(','),
+        };
+    const body = await catalog(query);
+    const parsed = parseAksPayload(body, currency);
+    const picked = pickAksProduct(parsed.products, options.title, {
+      byId: Boolean(options.productId),
+      pickFirst: Boolean(options.pickFirst),
+    });
+    if (picked.idTitleMismatch) {
       return {
         ambiguous: false,
         matches: [],
-        offer,
-        productId: product?.id || null,
-        title: product?.title || options.title || null,
-        historicalLow: product?.historicalLow || null,
+        offer: null,
+        productId: null,
+        historicalLow: null,
         mode: 'catalog',
+        idTitleMismatch: true,
       };
-    });
+    }
+    if (picked.ambiguous) {
+      return {ambiguous: true, matches: picked.matches, offer: null, productId: null, historicalLow: null, mode: 'catalog'};
+    }
+    const product = picked.product;
+    // CatalogV2 returns one "best" card (often a Steam Gift). Product pages list all keys.
+    const offers = platform === 'pc'
+      ? await fetchProductOffers(product)
+      : (product?.offers || []);
+    const offer = pickLowest(offers, {hidden: options.hidden, currency});
+    if (offer && !offer.url && product?.link) offer.url = product.link;
+    return {
+      ambiguous: false,
+      matches: [],
+      offer,
+      productId: product?.id || null,
+      title: product?.title || options.title || null,
+      historicalLow: product?.historicalLow || null,
+      mode: 'catalog',
+    };
   }
 
   return {
@@ -345,7 +375,15 @@ function titleCaseRegion(name) {
 export function pickAksProduct(products, title, {byId = false, pickFirst = false} = {}) {
   const list = products || [];
   if (!list.length) return {product: null, ambiguous: false, matches: []};
-  if (byId) return {product: list[0], ambiguous: false, matches: []};
+  if (byId) {
+    const product = list[0];
+    // A stored product id can drift (or was saved under the wrong game). Refuse it when
+    // the catalog title no longer agrees with the watch title; the caller should search by name.
+    if (title && product && bestTitleMatch([product], title).length === 0) {
+      return {product: null, ambiguous: false, matches: [], idTitleMismatch: true};
+    }
+    return {product, ambiguous: false, matches: []};
+  }
   const games = list.filter((row) => !row.type || row.type === 'game');
   const pool = games.length ? games : list;
   const matched = title ? bestTitleMatch(pool, title) : [];

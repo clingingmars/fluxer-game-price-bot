@@ -47,6 +47,8 @@ test('an Xbox slug with extra words stays on that game', () => {
   const link = parseStoreUrl(url);
   assert.equal(link.id, 'xbox');
   assert.equal(link.titleGuess, 'minecraft for windows');
+  assert.equal(link.productId, '9nblggh2jhxj');
+  assert.equal(link.shopId, 48);
   const products = [
     {id: '213060', title: 'Call of Duty Modern Warfare 4', type: 'game'},
     {id: '190422', title: '007 First Light', type: 'game'},
@@ -64,6 +66,22 @@ test('an Xbox slug with extra words stays on that game', () => {
   ], link.titleGuess);
   assert.equal(itad.title, 'Minecraft');
   assert.equal(itad.ambiguous, false);
+});
+
+test('a stored AllKeyShop id is dropped when its title no longer matches the watch', () => {
+  const mismatch = pickAksProduct(
+    [{id: '103689', title: 'Payday 3 PS5', type: 'game'}],
+    'Call of Duty Modern Warfare 4',
+    {byId: true},
+  );
+  assert.equal(mismatch.product, null);
+  assert.equal(mismatch.idTitleMismatch, true);
+  const ok = pickAksProduct(
+    [{id: '213061', title: 'Call of Duty Modern Warfare 4 Xbox', type: 'game'}],
+    'Call of Duty Modern Warfare 4',
+    {byId: true},
+  );
+  assert.equal(ok.product.id, '213061');
 });
 
 test('the bot refuses to run as root', () => {

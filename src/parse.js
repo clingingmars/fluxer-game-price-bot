@@ -120,8 +120,18 @@ export function parseStoreUrl(raw) {
   }
 
   if (host === 'xbox.com') {
-    const slug = path.match(/\/games\/store\/([^/]+)/)?.[1];
-    if (slug) return consoleLink('xbox', slug, titleFromSlug(slug));
+    const parts = path.match(/\/games\/store\/([^/]+)(?:\/([^/?#]+))?/i);
+    if (parts?.[1]) {
+      const slug = parts[1];
+      const storeId = parts[2] && /^9[a-z0-9]+$/i.test(parts[2]) ? parts[2].toLowerCase() : null;
+      const link = consoleLink('xbox', storeId || slug, titleFromSlug(slug));
+      // Xbox storefront ids are Microsoft Store ids; ITAD resolves them under shop 48.
+      if (storeId) {
+        link.shopId = 48;
+        link.productId = storeId;
+      }
+      return link;
+    }
   }
 
   if (host === 'store.playstation.com') {
