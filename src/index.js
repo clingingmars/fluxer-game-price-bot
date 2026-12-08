@@ -181,6 +181,11 @@ async function watchMessage(message) {
   }
   const links = decision.links?.length ? decision.links : [decision.link];
   for (let i = 0; i < links.length; i += 1) {
+    const suffix = links.length > 1 ? `:${i}` : '';
+    const watchId = `${message.guildId}:${message.id}${suffix}`;
+    // Gateway reconnects can replay MessageCreate for an already-tracked post.
+    if (store.watches().some((watch) => watch.id === watchId)) continue;
+
     const quote = await buildQuote({
       link: links[i],
       allowFuzzy: true,
@@ -193,10 +198,9 @@ async function watchMessage(message) {
     if (quote.ambiguous || !Object.keys(quote.lines).length) continue;
     const lines = {};
     for (const [platform, line] of Object.entries(quote.lines)) lines[platform] = storedLine(line);
-    const suffix = links.length > 1 ? `:${i}` : '';
     const botMessageId = sent?.id != null ? String(sent.id) : null;
     await store.saveWatch({
-      id: `${message.guildId}:${message.id}${suffix}`,
+      id: watchId,
       guildId: message.guildId,
       channelId: decision.channelId,
       messageId: decision.messageId,
@@ -262,7 +266,7 @@ async function deliver(watch, content) {
       replyTo: watch.replyMode === 'reply'
         ? {channelId: watch.channelId, messageId: watch.messageId, guildId: watch.guildId}
         : undefined,
-    }));
+    }), {botUserId: client.user?.id});
   } catch (error) {
     console.error('price reply failed', watch.channelId, error?.message || error);
     return false;

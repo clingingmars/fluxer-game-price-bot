@@ -559,10 +559,7 @@ test('a price update deletes the earlier post by id before sending the new one',
     messages: {
       async fetch() {
         calls.push('fetch');
-        const error = new Error('Message old-id not found in channel c');
-        error.statusCode = 404;
-        error.code = 'UNKNOWN_MESSAGE';
-        throw error;
+        return new Map();
       },
     },
     async bulkDelete(ids) {
@@ -573,14 +570,24 @@ test('a price update deletes the earlier post by id before sending the new one',
       return {id: 'new-id'};
     },
   };
-  const posted = await replacePricePost(channel, {botMessageId: 'old-id'}, () => channel.send());
-  assert.deepEqual(calls, [['delete', 'old-id'], 'send']);
+  const posted = await replacePricePost(
+    channel,
+    {botMessageId: 'old-id', title: 'Hades'},
+    () => channel.send(),
+    {botUserId: 'bot'},
+  );
+  assert.deepEqual(calls, [['delete', 'old-id'], 'fetch', 'send']);
   assert.equal(posted.botMessageId, 'new-id');
   assert.deepEqual(posted.botMessageIds, ['new-id']);
 });
 
 test('a failed delete is retried on the next price update', async () => {
   const channel = {
+    messages: {
+      async fetch() {
+        return new Map();
+      },
+    },
     async bulkDelete(ids) {
       if (ids[0] === 'gone') {
         const error = new Error('Unknown Message');
@@ -598,11 +605,41 @@ test('a failed delete is retried on the next price update', async () => {
   };
   const posted = await replacePricePost(
     channel,
-    {botMessageId: 'stuck', botMessageIds: ['gone', 'stuck']},
+    {botMessageId: 'stuck', botMessageIds: ['gone', 'stuck'], title: 'Hades'},
     () => channel.send(),
+    {botUserId: 'bot'},
   );
   assert.deepEqual(priceMessageIds({botMessageId: 'stuck', botMessageIds: ['gone', 'stuck']}), ['gone', 'stuck']);
   assert.deepEqual(posted.botMessageIds, ['stuck', 'new-id']);
+});
+
+test('a price update also deletes orphan bot posts for the same title', async () => {
+  const deleted = [];
+  const channel = {
+    messages: {
+      async fetch() {
+        return new Map([
+          ['orphan', {id: 'orphan', author: {id: 'bot'}, content: '**Ready Or Not**\nPC is now 1 USD'}],
+          ['other', {id: 'other', author: {id: 'bot'}, content: '**Deep Rock Galactic**\nPC is now 1 USD'}],
+          ['human', {id: 'human', author: {id: 'user'}, content: '**Ready Or Not** please'}],
+        ]);
+      },
+    },
+    async bulkDelete(ids) {
+      deleted.push(...ids);
+    },
+    async send() {
+      return {id: 'new-id'};
+    },
+  };
+  const posted = await replacePricePost(
+    channel,
+    {botMessageId: 'old-id', title: 'Ready Or Not'},
+    () => channel.send(),
+    {botUserId: 'bot'},
+  );
+  assert.deepEqual(deleted, ['old-id', 'orphan']);
+  assert.deepEqual(posted.botMessageIds, ['new-id']);
 });
 
 test('a price update stores the new post and any post that is still up', async () => {
