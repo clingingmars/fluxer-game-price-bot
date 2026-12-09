@@ -692,3 +692,134 @@ test('a price update stores the new post and any post that is still up', async (
   assert.deepEqual(saved.botMessageIds, ['stuck', 'new-id']);
   assert.equal(saved.lines.pc.amount, 5);
 });
+
+test('a price update lists every tracked platform, not only the changed one', async () => {
+  const watch = {
+    id: 'g:m',
+    guildId: 'g',
+    channelId: 'c',
+    messageId: 'm',
+    botMessageId: 'old-id',
+    title: 'Hades',
+    lines: {
+      pc: {
+        itadId: 'game',
+        amount: 20,
+        currency: 'usd',
+        merchant: 'Steam',
+        source: 'itad',
+        sources: ['itad'],
+        url: 'https://example.com/old',
+      },
+      playstation: {
+        amount: 29.99,
+        currency: 'usd',
+        merchant: 'PlayStation Store',
+        source: 'allkeyshop',
+        sources: ['allkeyshop'],
+        url: 'https://example.com/ps',
+      },
+    },
+  };
+  let content;
+  await scanOnce({
+    store: {
+      watches: () => [watch],
+      hiddenShops: () => [],
+      saveWatch: async () => {},
+      setLastScan: async () => {},
+    },
+    itad: {
+      async pricesFor() {
+        return new Map([['game', [{
+          source: 'itad',
+          merchant: 'Steam',
+          amount: 5,
+          currency: 'usd',
+          url: 'https://example.com/new',
+          stock: true,
+        }]]]);
+      },
+    },
+    aks: null,
+    currency: 'usd',
+    deliver: async (_, body) => {
+      content = body;
+      return {botMessageId: 'new-id', botMessageIds: ['new-id']};
+    },
+  });
+  assert.match(content, /PC is now 5\.00 USD at Steam/);
+  assert.match(content, /\*\*PlayStation\*\*\n29\.99 USD at PlayStation Store/);
+  assert.match(content, /https:\/\/example\.com\/ps/);
+  assert.equal((content.match(/\*\*Hades\*\*/g) || []).length, 1);
+});
+
+test('a console price that appears after the watch starts is added and posted', async () => {
+  const watch = {
+    id: 'g:m',
+    guildId: 'g',
+    channelId: 'c',
+    messageId: 'm',
+    botMessageId: 'old-id',
+    title: 'Hades',
+    lines: {
+      pc: {
+        itadId: 'game',
+        amount: 20,
+        currency: 'usd',
+        merchant: 'Steam',
+        source: 'itad',
+        sources: ['itad'],
+        url: 'https://example.com/pc',
+      },
+    },
+  };
+  let saved;
+  let content;
+  await scanOnce({
+    store: {
+      watches: () => [watch],
+      hiddenShops: () => [],
+      saveWatch: async (next) => {
+        saved = next;
+      },
+      setLastScan: async () => {},
+    },
+    itad: {
+      async pricesFor() {
+        return new Map([['game', [{
+          source: 'itad',
+          merchant: 'Steam',
+          amount: 20,
+          currency: 'usd',
+          url: 'https://example.com/pc',
+          stock: true,
+        }]]]);
+      },
+    },
+    aks: {
+      async lowest({platform}) {
+        if (platform !== 'playstation') return {offer: null, productId: null};
+        return {
+          offer: {
+            source: 'allkeyshop',
+            merchant: 'PlayStation Store',
+            amount: 29.99,
+            currency: 'usd',
+            url: 'https://example.com/ps',
+          },
+          productId: 'ps-1',
+        };
+      },
+    },
+    currency: 'usd',
+    deliver: async (_, body) => {
+      content = body;
+      return {botMessageId: 'new-id', botMessageIds: ['new-id']};
+    },
+  });
+  assert.match(content, /PlayStation is now available at 29\.99 USD at PlayStation Store\./);
+  assert.equal(saved.lines.pc.amount, 20);
+  assert.equal(saved.lines.playstation.amount, 29.99);
+  assert.equal(saved.lines.playstation.aksProductId, 'ps-1');
+});

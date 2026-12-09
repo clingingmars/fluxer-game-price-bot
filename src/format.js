@@ -33,24 +33,40 @@ export function formatQuote(quote) {
   return blocks.join('\n\n');
 }
 
-export function formatDrops(title, drops) {
-  return drops.map((drop) => {
-    const shop = shopName(drop.cheapest);
-    const link = drop.cheapest.url ? `\n${drop.cheapest.url}` : '';
-    const was = drop.previousMerchant
-      ? `${money(drop.previous, drop.previousCurrency || drop.cheapest.currency)} at ${drop.previousMerchant}`
-      : money(drop.previous, drop.previousCurrency || drop.cheapest.currency);
-    const label = PLATFORM_LABEL[drop.platform] || drop.platform;
-    const lower = Number(drop.cheapest.amount) < Number(drop.previous);
-    const headline = lower
-      ? `${label} is now ${money(drop.cheapest.amount, drop.cheapest.currency)} at ${shop}.`
-      : `${label} cheapest moved to ${shop} at ${money(drop.cheapest.amount, drop.cheapest.currency)}.`;
-    return [
-      `**${title}**`,
-      headline,
-      `Was ${was}.${link}`,
-    ].join('\n');
-  }).join('\n\n');
+/**
+ * A price update always lists every tracked platform, so replacing the old
+ * post does not drop the platform prices that did not change this scan.
+ */
+export function formatDrops(title, drops, lines = {}) {
+  const changed = new Map((drops || []).map((drop) => [drop.platform, drop]));
+  const platforms = PLATFORMS.filter((platform) => changed.has(platform) || lines[platform]);
+  for (const drop of drops || []) {
+    if (!platforms.includes(drop.platform)) platforms.push(drop.platform);
+  }
+  const blocks = [`**${title}**`];
+  for (const platform of platforms) {
+    const drop = changed.get(platform);
+    if (drop) blocks.push(formatDrop(drop));
+    else if (lines[platform]) blocks.push(formatPlatform(platform, lines[platform]));
+  }
+  return blocks.join('\n\n');
+}
+
+function formatDrop(drop) {
+  const shop = shopName(drop.cheapest);
+  const link = drop.cheapest.url ? `\n${drop.cheapest.url}` : '';
+  const label = PLATFORM_LABEL[drop.platform] || drop.platform;
+  if (drop.added) {
+    return `${label} is now available at ${money(drop.cheapest.amount, drop.cheapest.currency)} at ${shop}.${link}`;
+  }
+  const was = drop.previousMerchant
+    ? `${money(drop.previous, drop.previousCurrency || drop.cheapest.currency)} at ${drop.previousMerchant}`
+    : money(drop.previous, drop.previousCurrency || drop.cheapest.currency);
+  const lower = Number(drop.cheapest.amount) < Number(drop.previous);
+  const headline = lower
+    ? `${label} is now ${money(drop.cheapest.amount, drop.cheapest.currency)} at ${shop}.`
+    : `${label} cheapest moved to ${shop} at ${money(drop.cheapest.amount, drop.cheapest.currency)}.`;
+  return [headline, `Was ${was}.${link}`].join('\n');
 }
 
 export function formatHistory(title, {log = [], lows = []} = {}) {

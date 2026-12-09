@@ -25,7 +25,37 @@ export async function scanOnce({store, itad, aks, currency, deliver, postFree}) 
     const drops = [];
     for (const platform of PLATFORMS) {
       const prev = watch.lines[platform];
-      if (!prev) continue;
+      if (!prev) {
+        // A console version can go on sale after the watch started. Look it up
+        // once per scan and add it to the post when a price now exists.
+        if (!aks || platform === 'pc') continue;
+        try {
+          const found = await aks.lowest({
+            title: watch.title,
+            platform,
+            hidden,
+            currency,
+            pickFirst: true,
+          });
+          if (!found?.offer) continue;
+          lines[platform] = {
+            itadId: null,
+            aksProductId: found.productId || null,
+            amount: found.offer.amount,
+            currency: found.offer.currency,
+            merchant: found.offer.merchant,
+            url: found.offer.url,
+            source: found.offer.source,
+            keyshop: Boolean(found.offer.keyshop),
+            region: found.offer.region || null,
+            sources: lineSources('skipped', 'ok', null, found.offer),
+          };
+          drops.push({platform, cheapest: found.offer, added: true});
+        } catch (error) {
+          console.error('AllKeyShop console price failed', error?.message || error);
+        }
+        continue;
+      }
       const itadStatus = !itad ? 'skipped' : itadFailed ? 'failed' : 'ok';
       const itadOffer = itadStatus === 'ok' && prev.itadId
         ? pickLowest(book.get(prev.itadId) || [], {hidden, currency})
@@ -82,7 +112,7 @@ export async function scanOnce({store, itad, aks, currency, deliver, postFree}) 
       if (JSON.stringify(lines) !== JSON.stringify(watch.lines)) await store.saveWatch({...watch, lines});
       continue;
     }
-    const posted = await deliver(watch, formatDrops(watch.title, drops));
+    const posted = await deliver(watch, formatDrops(watch.title, drops, lines));
     if (posted?.botMessageIds) {
       await store.saveWatch({
         ...watch,
