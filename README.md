@@ -84,6 +84,18 @@ Copy `.env.example` to `.env`. Never commit `.env`. Important variables:
 | `MANAGER_ROLE_NAMES` | no | Comma-separated; default `Admin,Moderator` |
 | `DATA_DIR` | no | Persistent state directory (default `./data`) |
 
+## Deploy
+
+Use Docker Compose on the host:
+
+```bash
+git pull
+docker compose up -d --build
+docker compose logs -f game-price-bot
+```
+
+`data-init` fixes ownership of `./data` before the bot starts. If your host user is not UID/GID 1000, export `UID` and `GID` first (see Docker above). Watches and price history stay in `./data/state.json` across rebuilds.
+
 ## License
 
 MIT
