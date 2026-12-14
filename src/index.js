@@ -8,7 +8,7 @@ import {createAllKeyShop} from './allkeyshop.js';
 import {handleCommand} from './commands.js';
 import {currenciesAlign, expectedCurrency} from './compare.js';
 import {replacePricePost} from './deliver.js';
-import {formatAskLink, formatQuote} from './format.js';
+import {formatQuote} from './format.js';
 import {createItad} from './itad.js';
 import {findStoreLink, resolveWatch} from './parse.js';
 import {memberHasManagerRole} from './permissions.js';
@@ -174,11 +174,6 @@ async function watchMessage(message) {
     await message.reply({content: `${decision.store} is not tracked.`, flags: SEND_FLAGS}, {ping: false});
     return;
   }
-  if (decision.action === 'ask-link') {
-    const match = await suggest(decision.title);
-    await message.reply({content: formatAskLink(match), flags: SEND_FLAGS}, {ping: false});
-    return;
-  }
   const links = decision.links?.length ? decision.links : [decision.link];
   for (let i = 0; i < links.length; i += 1) {
     const suffix = links.length > 1 ? `:${i}` : '';
@@ -211,19 +206,6 @@ async function watchMessage(message) {
       lines,
     });
   }
-}
-
-async function suggest(title) {
-  if (!title) return null;
-  if (itad) {
-    const found = await itad.resolve({title}).catch(() => null);
-    if (found?.title && !found.ambiguous) return found.title;
-    return null;
-  }
-  if (!aks) return null;
-  const found = await aks.lowest({title, platform: 'pc', currency: CURRENCY, pickFirst: false}).catch(() => null);
-  if (found && !found.ambiguous && found.title) return found.title;
-  return null;
 }
 
 function armScan() {

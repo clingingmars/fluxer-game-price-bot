@@ -224,16 +224,17 @@ export function resolveWatch(input) {
   if (forum) {
     const starter = String(input.messageId) === String(input.channelId) || Number(input.messageType) === THREAD_STARTER;
     const text = starter ? `${input.threadName || ''}\n${input.content || ''}` : (input.content || '');
-    return finishWatch(input, 'thread', text, starter);
+    // Forum posts without an official store link are ignored — no "post a link" nag.
+    return finishWatch(input, 'thread', text);
   }
   const text = watched.find((channel) => channel.kind === 'text' && channel.id === input.channelId);
-  if (text) return finishWatch(input, 'reply', input.content || '', false);
+  if (text) return finishWatch(input, 'reply', input.content || '');
   const textThread = watched.find((channel) => channel.kind === 'text' && channel.id === input.parentId);
-  if (textThread) return finishWatch(input, 'thread', input.content || '', false);
+  if (textThread) return finishWatch(input, 'thread', input.content || '');
   return null;
 }
 
-function finishWatch(input, replyMode, text, askLink) {
+function finishWatch(input, replyMode, text) {
   const base = {
     replyMode,
     guildId: input.guildId,
@@ -243,7 +244,5 @@ function finishWatch(input, replyMode, text, askLink) {
   const {links, unsupported} = findStoreLinks(text);
   if (links.length) return {...base, action: 'watch', link: links[0], links};
   if (unsupported) return {...base, action: 'unsupported', store: unsupported.label};
-  if (!askLink) return null;
-  const title = String(input.threadName || input.content || '').trim().split('\n')[0];
-  return {...base, action: 'ask-link', title};
+  return null;
 }

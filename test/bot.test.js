@@ -125,7 +125,7 @@ test('a bare title or AllKeyShop link does not start a watch', () => {
     threadName: 'Hades',
     watched,
   });
-  assert.equal(forum.action, 'ask-link');
+  assert.equal(forum, null);
   const shop = resolveWatch({
     guildId: 'g',
     channelId: 'text-1',

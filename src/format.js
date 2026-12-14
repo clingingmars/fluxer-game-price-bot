@@ -97,11 +97,6 @@ export function formatFree(rows) {
   })].join('\n');
 }
 
-export function formatAskLink(match) {
-  const found = match ? `Closest match: ${match}. ` : '';
-  return `${found}Post the link from the store that sells the game: Steam, Epic, Ubisoft, EA, Battle.net, GOG, Microsoft, PlayStation, Xbox, or Nintendo.`;
-}
-
 export function formatPlatforms(hidden) {
   const hiddenText = hidden.length ? hidden.join(', ') : 'none';
   return [
