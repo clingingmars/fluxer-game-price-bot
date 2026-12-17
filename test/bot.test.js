@@ -10,6 +10,7 @@ import {pickLowest, shouldAnnounce, currenciesAlign, isSteamGift, isSharedAccoun
 import {parseProductPageOffers} from '../src/allkeyshop.js';
 import {findStoreLink, parseStoreUrl, resolveWatch} from '../src/parse.js';
 import {priceMessageIds, replacePricePost} from '../src/deliver.js';
+import {formatDuration, parseDuration, resolveScanInterval} from '../src/interval.js';
 import {pickSearch} from '../src/itad.js';
 import {buildQuote} from '../src/quote.js';
 import {scanOnce} from '../src/scan.js';
@@ -111,7 +112,53 @@ test('help is pricehelp, and the shared help command is ignored', async () => {
   const text = await handleCommand({name: 'pricehelp', args: [], prefix: '!'});
   assert.match(text, /Game Price Bot/);
   assert.match(text, /!pricehelp/);
+  assert.match(text, /!scaninterval/);
   assert.equal(await handleCommand({name: 'help', args: [], prefix: '!', itad: {}}), null);
+});
+
+test('scan interval durations parse and clamp', () => {
+  assert.equal(parseDuration('6h'), 6 * 3_600_000);
+  assert.equal(parseDuration('30m'), 30 * 60_000);
+  assert.equal(parseDuration('1 day'), 86_400_000);
+  assert.equal(parseDuration('12'), 12 * 3_600_000);
+  assert.equal(parseDuration('0'), null);
+  assert.equal(parseDuration('nope'), null);
+  assert.equal(parseDuration('10s'), null);
+  assert.equal(resolveScanInterval(null, 86_400_000), 86_400_000);
+  assert.equal(resolveScanInterval(30_000, 86_400_000), 60_000);
+  assert.equal(formatDuration(6 * 3_600_000), '6 hours');
+});
+
+test('managers can set and reset the scan interval', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gpb-scan-'));
+  const store = createStore(path.join(dir, 'state.json'));
+  await store.load();
+  let armed = 0;
+  const ctx = {
+    name: 'scaninterval',
+    args: [],
+    prefix: '!',
+    isManager: true,
+    store,
+    defaultScanIntervalMs: 86_400_000,
+    onScanIntervalChange: () => {
+      armed += 1;
+    },
+  };
+  assert.match(await handleCommand(ctx), /every 1 day/);
+  assert.match(await handleCommand(ctx), /shared by every server/);
+  assert.match(await handleCommand({...ctx, args: ['6h']}), /every 6 hours/);
+  assert.equal(store.scanIntervalMs(), 6 * 3_600_000);
+  assert.equal(armed, 1);
+  assert.match(await handleCommand({...ctx, args: [], isManager: false}), /every 6 hours/);
+  assert.equal(
+    await handleCommand({...ctx, args: ['30m'], isManager: false}),
+    'Managers change the price-check interval for this bot.',
+  );
+  assert.match(await handleCommand({...ctx, args: ['reset']}), /reset to every 1 day/);
+  assert.equal(store.scanIntervalMs(), null);
+  assert.equal(armed, 2);
+  await fs.rm(dir, {recursive: true, force: true});
 });
 
 test('a bare title or AllKeyShop link does not start a watch', () => {

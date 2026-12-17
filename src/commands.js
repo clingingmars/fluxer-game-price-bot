@@ -1,6 +1,7 @@
 /** Prefix commands for Game Price Bot. */
 
 import {formatFree, formatHistory, formatPlatforms, formatQuote, helpText} from './format.js';
+import {formatDuration, parseDuration, resolveScanInterval, SCAN_INTERVAL_DEFAULT_MS} from './interval.js';
 import {kindFromType} from './parse.js';
 import {buildQuote} from './quote.js';
 
@@ -11,6 +12,7 @@ export async function handleCommand(ctx) {
   if (name === 'platforms') return formatPlatforms(ctx.store.hiddenShops(ctx.guildId));
   if (name === 'stores') return stores(ctx, args);
   if (name === 'watch') return watch(ctx, args);
+  if (name === 'scaninterval') return scanInterval(ctx, args);
   if (name === 'wishlist') return wishlist(ctx, args);
   if (!ctx.itad) return 'Set ITAD_API_KEY before price lookups.';
   if (name === 'price') return price(ctx, args.join(' '));
@@ -116,6 +118,29 @@ async function watch(ctx, args) {
   }
   await ctx.store.setChannel(ctx.guildId, {id, kind});
   return formatWatch(ctx);
+}
+
+async function scanInterval(ctx, args) {
+  const fallback = ctx.defaultScanIntervalMs ?? SCAN_INTERVAL_DEFAULT_MS;
+  const current = () => resolveScanInterval(ctx.store.scanIntervalMs(), fallback);
+  if (!args.length) {
+    const source = ctx.store.scanIntervalMs() == null ? ' (from SCAN_INTERVAL_MS)' : '';
+    return `This bot checks prices every ${formatDuration(current())}${source}. That cadence is shared by every server. Managers set it with \`${ctx.prefix}scaninterval <duration>\` (for example \`6h\` or \`30m\`), or \`${ctx.prefix}scaninterval reset\`.`;
+  }
+  if (!ctx.isManager) return 'Managers change the price-check interval for this bot.';
+  const text = args.join(' ').trim();
+  if (/^reset$/i.test(text)) {
+    await ctx.store.setScanIntervalMs(null);
+    ctx.onScanIntervalChange?.();
+    return `Price checks for this bot reset to every ${formatDuration(current())} (from SCAN_INTERVAL_MS).`;
+  }
+  const ms = parseDuration(text);
+  if (ms == null) {
+    return `Usage: \`${ctx.prefix}scaninterval <duration>\` — try \`6h\`, \`30m\`, \`1d\`, or \`reset\`. Minimum 1 minute, maximum 7 days. Applies to the whole bot.`;
+  }
+  await ctx.store.setScanIntervalMs(ms);
+  ctx.onScanIntervalChange?.();
+  return `This bot now checks prices every ${formatDuration(ms)}. That cadence is shared by every server.`;
 }
 
 function formatWatch(ctx) {
