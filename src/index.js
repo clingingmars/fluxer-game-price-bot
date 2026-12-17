@@ -9,6 +9,7 @@ import {handleCommand} from './commands.js';
 import {currenciesAlign, expectedCurrency} from './compare.js';
 import {replacePricePost} from './deliver.js';
 import {formatQuote} from './format.js';
+import {resolveScanInterval, SCAN_INTERVAL_DEFAULT_MS} from './interval.js';
 import {createItad} from './itad.js';
 import {findStoreLink, resolveWatch} from './parse.js';
 import {memberHasManagerRole} from './permissions.js';
@@ -31,7 +32,7 @@ const PREFIX = process.env.BOT_PREFIX || '!';
 const COUNTRY = (process.env.PRICE_COUNTRY || 'US').toUpperCase();
 const CURRENCY = (process.env.PRICE_CURRENCY || expectedCurrency(COUNTRY)).toLowerCase();
 const DATA_DIR = process.env.DATA_DIR || './data';
-const SCAN_INTERVAL_MS = Math.max(60_000, Number(process.env.SCAN_INTERVAL_MS) || 86_400_000);
+const SCAN_INTERVAL_MS = resolveScanInterval(process.env.SCAN_INTERVAL_MS, SCAN_INTERVAL_DEFAULT_MS);
 const FREE_CHANNEL = process.env.FREE_GAMES_CHANNEL_ID || '';
 
 if (!INSTANCE) {
@@ -73,6 +74,7 @@ await store.load();
 const NO_PING = {parse: []};
 const SEND_FLAGS = MessageFlags.SuppressEmbeds;
 let scanning = false;
+let scanTimer = null;
 
 const client = await Client.fromDiscovery(INSTANCE);
 client.on('error', (error) => {
@@ -97,6 +99,8 @@ client.on(Events.MessageCreate, async (message) => {
         currency: CURRENCY,
         findStoreLink,
         resolveChannel: (id) => client.channels.fetch(id),
+        defaultScanIntervalMs: SCAN_INTERVAL_MS,
+        onScanIntervalChange: armScan,
       });
       if (content) {
         await ensureThreadOpen(message.channel);
@@ -209,9 +213,12 @@ async function watchMessage(message) {
 }
 
 function armScan() {
+  if (scanTimer) clearTimeout(scanTimer);
+  const interval = resolveScanInterval(store.scanIntervalMs(), SCAN_INTERVAL_MS);
   const last = store.lastScanAt() || 0;
-  const wait = last ? Math.max(0, last + SCAN_INTERVAL_MS - Date.now()) : SCAN_INTERVAL_MS;
-  setTimeout(async () => {
+  const wait = last ? Math.max(0, last + interval - Date.now()) : interval;
+  scanTimer = setTimeout(async () => {
+    scanTimer = null;
     await runScan();
     armScan();
   }, wait);

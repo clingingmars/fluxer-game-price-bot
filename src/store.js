@@ -7,7 +7,7 @@ import {WISHLIST_MAX} from './compare.js';
 export {WISHLIST_MAX};
 
 function empty() {
-  return {guilds: {}, watches: [], wishlists: {}, lastScanAt: null};
+  return {guilds: {}, watches: [], wishlists: {}, lastScanAt: null, scanIntervalMs: null};
 }
 
 /** Throw when the process cannot create a file in the state directory. */
@@ -76,6 +76,12 @@ export function createStore(file) {
     },
     lastScanAt() {
       return state.lastScanAt;
+    },
+    scanIntervalMs() {
+      return state.scanIntervalMs;
+    },
+    setScanIntervalMs(ms) {
+      return update((current) => ({...current, scanIntervalMs: ms == null ? null : ms}));
     },
     setChannel(guildId, channel) {
       return update((current) => {

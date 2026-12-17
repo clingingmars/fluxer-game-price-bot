@@ -118,8 +118,9 @@ export function helpText(prefix) {
     `\`${prefix}platforms\` — stores this bot compares`,
     `\`${prefix}stores\` / \`${prefix}stores off <shop>\` / \`${prefix}stores on <shop>\` / \`${prefix}stores all\` — server shop filter`,
     `\`${prefix}watch\` / \`${prefix}watch add #channel\` / \`${prefix}watch remove #channel\` — forums and text channels`,
+    `\`${prefix}scaninterval\` / \`${prefix}scaninterval <duration>\` / \`${prefix}scaninterval reset\` — how often tracked prices are checked`,
     `\`${prefix}wishlist\` / \`${prefix}wishlist add <game>\` / \`${prefix}wishlist remove <game>\` — up to 10 games`,
-    'A watched forum prices new posts, and a store link in a later reply is tracked too. Every store link in a message is tracked, so one thread can follow several games. A watched text channel replies to store links. Later drops are checked once a day; the previous price reply is deleted when a lower price is posted.',
+    'A watched forum prices new posts, and a store link in a later reply is tracked too. Every store link in a message is tracked, so one thread can follow several games. A watched text channel replies to store links. Later drops are checked on the scan interval; the previous price reply is deleted when a lower price is posted.',
     'ITAD_API_KEY is required. AllKeyShop catalog is used without a token; set AKS_API_TOKEN for the affiliate API.',
   ].join('\n');
 }

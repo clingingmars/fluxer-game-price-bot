@@ -2,7 +2,7 @@
 
 Fluxer bot that prices a game on PC and, when AllKeyShop has them, on PlayStation, Xbox, and Nintendo.
 
-A server chooses the forums and text channels to watch. A new forum post with official store links gets a price reply for each game, and each game is tracked on its own. A later reply in that thread is tracked the same way when it contains a store link. A store link in a watched text channel gets a reply on that message. Several links in one message are each tracked. Once a day, the bot replies again only when that platform's lowest price drops, or when the cheapest offer moves to a different store or price source (an IsThereAnyDeal or AllKeyShop shop), even at the same or a higher price. It deletes its earlier price posts for that game first, and the replacement lists every platform the watch tracks, so console prices stay visible when only the PC price changes. A console version that goes on sale after the watch starts is picked up on a later scan. Closed forum threads are reopened before a price update when the bot has **Manage Threads**.
+A server chooses the forums and text channels to watch. A new forum post with official store links gets a price reply for each game, and each game is tracked on its own. A later reply in that thread is tracked the same way when it contains a store link. A store link in a watched text channel gets a reply on that message. Several links in one message are each tracked. On the scan interval, the bot replies again only when that platform's lowest price drops, or when the cheapest offer moves to a different store or price source (an IsThereAnyDeal or AllKeyShop shop), even at the same or a higher price. It deletes its earlier price posts for that game first, and the replacement lists every platform the watch tracks, so console prices stay visible when only the PC price changes. A console version that goes on sale after the watch starts is picked up on a later scan. Closed forum threads are reopened before a price update when the bot has **Manage Threads**.
 
 ## Commands
 
@@ -14,10 +14,11 @@ Fluxer has no slash commands. The prefix defaults to `!`.
 - `!platforms`
 - `!stores`, `!stores off <shop>`, `!stores on <shop>`, `!stores all`
 - `!watch`, `!watch add #channel`, `!watch remove #channel`
+- `!scaninterval`, `!scaninterval <duration>`, `!scaninterval reset`
 - `!wishlist`, `!wishlist add <game>`, `!wishlist remove <game>`
 - `!pricehelp`
 
-`!stores` and `!watch` are limited to the roles in `MANAGER_ROLE_NAMES`.
+`!stores`, `!watch`, and `!scaninterval` changes are limited to the roles in `MANAGER_ROLE_NAMES`.
 
 Watched channels have to be a forum or a guild text channel. The list is stored per server.
 
@@ -66,7 +67,7 @@ Create the Fluxer application on your instance, invite it with **Send Messages**
 !price Hades
 ```
 
-`SCAN_INTERVAL_MS` defaults to 24 hours. Set `FREE_GAMES_CHANNEL_ID` when the daily pass should also post free games.
+`SCAN_INTERVAL_MS` defaults to 24 hours and is the fallback when no command override is stored. Managers can change the live interval with `!scaninterval 6h` (or `30m`, `1d`) without restarting; `!scaninterval reset` clears that override. Minimum 1 minute, maximum 7 days. Set `FREE_GAMES_CHANNEL_ID` when the scan pass should also post free games.
 
 ## Configuration
 
@@ -83,6 +84,7 @@ Copy `.env.example` to `.env`. Never commit `.env`. Important variables:
 | `BOT_PREFIX` | no | Default `!` |
 | `MANAGER_ROLE_NAMES` | no | Comma-separated; default `Admin,Moderator` |
 | `DATA_DIR` | no | Persistent state directory (default `./data`) |
+| `SCAN_INTERVAL_MS` | no | Default price-check interval in ms (default `86400000`); overridable with `!scaninterval` |
 
 ## Deploy
 
