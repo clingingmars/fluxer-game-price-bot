@@ -125,22 +125,22 @@ async function scanInterval(ctx, args) {
   const current = () => resolveScanInterval(ctx.store.scanIntervalMs(), fallback);
   if (!args.length) {
     const source = ctx.store.scanIntervalMs() == null ? ' (from SCAN_INTERVAL_MS)' : '';
-    return `Price checks run every ${formatDuration(current())}${source}. Managers set it with \`${ctx.prefix}scaninterval <duration>\` (for example \`6h\` or \`30m\`), or \`${ctx.prefix}scaninterval reset\`.`;
+    return `This bot checks prices every ${formatDuration(current())}${source}. That cadence is shared by every server. Managers set it with \`${ctx.prefix}scaninterval <duration>\` (for example \`6h\` or \`30m\`), or \`${ctx.prefix}scaninterval reset\`.`;
   }
-  if (!ctx.isManager) return 'Managers change the price-check interval.';
+  if (!ctx.isManager) return 'Managers change the price-check interval for this bot.';
   const text = args.join(' ').trim();
   if (/^reset$/i.test(text)) {
     await ctx.store.setScanIntervalMs(null);
     ctx.onScanIntervalChange?.();
-    return `Price checks reset to every ${formatDuration(current())} (from SCAN_INTERVAL_MS).`;
+    return `Price checks for this bot reset to every ${formatDuration(current())} (from SCAN_INTERVAL_MS).`;
   }
   const ms = parseDuration(text);
   if (ms == null) {
-    return `Usage: \`${ctx.prefix}scaninterval <duration>\` — try \`6h\`, \`30m\`, \`1d\`, or \`reset\`. Minimum 1 minute, maximum 7 days.`;
+    return `Usage: \`${ctx.prefix}scaninterval <duration>\` — try \`6h\`, \`30m\`, \`1d\`, or \`reset\`. Minimum 1 minute, maximum 7 days. Applies to the whole bot.`;
   }
   await ctx.store.setScanIntervalMs(ms);
   ctx.onScanIntervalChange?.();
-  return `Price checks now run every ${formatDuration(ms)}.`;
+  return `This bot now checks prices every ${formatDuration(ms)}. That cadence is shared by every server.`;
 }
 
 function formatWatch(ctx) {

@@ -146,13 +146,14 @@ test('managers can set and reset the scan interval', async () => {
     },
   };
   assert.match(await handleCommand(ctx), /every 1 day/);
+  assert.match(await handleCommand(ctx), /shared by every server/);
   assert.match(await handleCommand({...ctx, args: ['6h']}), /every 6 hours/);
   assert.equal(store.scanIntervalMs(), 6 * 3_600_000);
   assert.equal(armed, 1);
   assert.match(await handleCommand({...ctx, args: [], isManager: false}), /every 6 hours/);
   assert.equal(
     await handleCommand({...ctx, args: ['30m'], isManager: false}),
-    'Managers change the price-check interval.',
+    'Managers change the price-check interval for this bot.',
   );
   assert.match(await handleCommand({...ctx, args: ['reset']}), /reset to every 1 day/);
   assert.equal(store.scanIntervalMs(), null);

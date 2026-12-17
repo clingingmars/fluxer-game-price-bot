@@ -75,6 +75,7 @@ const NO_PING = {parse: []};
 const SEND_FLAGS = MessageFlags.SuppressEmbeds;
 let scanning = false;
 let scanTimer = null;
+let armScanAfterScan = false;
 
 const client = await Client.fromDiscovery(INSTANCE);
 client.on('error', (error) => {
@@ -213,7 +214,15 @@ async function watchMessage(message) {
 }
 
 function armScan() {
-  if (scanTimer) clearTimeout(scanTimer);
+  if (scanTimer) {
+    clearTimeout(scanTimer);
+    scanTimer = null;
+  }
+  // Do not schedule a zero-delay retry while a scan is already running.
+  if (scanning) {
+    armScanAfterScan = true;
+    return;
+  }
   const interval = resolveScanInterval(store.scanIntervalMs(), SCAN_INTERVAL_MS);
   const last = store.lastScanAt() || 0;
   const wait = last ? Math.max(0, last + interval - Date.now()) : interval;
@@ -225,7 +234,10 @@ function armScan() {
 }
 
 async function runScan() {
-  if (scanning) return;
+  if (scanning) {
+    armScanAfterScan = true;
+    return;
+  }
   scanning = true;
   try {
     await scanOnce({
@@ -240,6 +252,10 @@ async function runScan() {
     console.error('scan failed', error?.message || error);
   } finally {
     scanning = false;
+    if (armScanAfterScan) {
+      armScanAfterScan = false;
+      armScan();
+    }
   }
 }
 
